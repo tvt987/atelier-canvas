@@ -1757,6 +1757,7 @@ export function InspectorPanel({
                         <img
                           src={photo.src}
                           alt={photo.title}
+                          decoding="async"
                           className="w-full h-full object-cover"
                         />
                       </button>

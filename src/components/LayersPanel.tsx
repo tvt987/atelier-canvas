@@ -263,6 +263,7 @@ export function LayersPanel({
                   <img
                     src={photo.src}
                     alt={photo.title}
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-1 text-left">

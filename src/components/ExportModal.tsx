@@ -188,6 +188,7 @@ export function ExportModal({ open, onClose, doc, labels }: ExportModalProps) {
               <img
                 src={svgDataUri}
                 alt={`${doc.artboard.name} SVG preview`}
+                decoding="async"
                 className="max-w-full max-h-[310px] object-contain rounded-lg shadow-xl"
               />
             </div>

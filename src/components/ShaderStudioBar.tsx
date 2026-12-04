@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   Code2,
   MousePointerClick,
+  Pause,
+  Play,
   Power,
   RotateCcw,
   Sliders,
@@ -29,6 +31,9 @@ interface ShaderStudioBarProps {
   onSelectPalette: (paletteId: ShaderPaletteId) => void;
   onToggleSandbox: () => void;
   onToggleCodeDrawer: () => void;
+  shaderPaused?: boolean;
+  onToggleShaderPause?: () => void;
+  fpsPillRef?: RefObject<HTMLSpanElement | null>;
 }
 
 export function ShaderStudioBar({
@@ -41,6 +46,9 @@ export function ShaderStudioBar({
   onSelectPalette,
   onToggleSandbox,
   onToggleCodeDrawer,
+  shaderPaused = false,
+  onToggleShaderPause,
+  fpsPillRef,
 }: ShaderStudioBarProps) {
   const [tunersOpen, setTunersOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -351,8 +359,51 @@ export function ShaderStudioBar({
         </div>
       </div>
 
-      {/* Right Cluster: Component Sandbox + Live GLSL/React/SwiftUI Code + Mobile 3D */}
+      {/* Right Cluster: Live FPS Telemetry Pill + Play/Pause + Sandbox + Live GLSL Code */}
       <div className="flex items-center gap-1 shrink-0">
+        {config.enabled && (
+          <div
+            data-testid="shader-fps-pill"
+            aria-live="off"
+            className="hidden md:inline-flex items-center gap-1.5 h-7 px-2 rounded-md border font-mono-tech text-[10px] font-semibold tabular-nums shrink-0"
+            style={{
+              backgroundColor: 'var(--studio-surface-2)',
+              borderColor: 'var(--studio-border)',
+              color: 'var(--studio-cyan)',
+            }}
+          >
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{
+                backgroundColor: shaderPaused ? '#F59E0B' : '#10B981',
+              }}
+            />
+            <span ref={fpsPillRef}>60 FPS · 16.7ms</span>
+          </div>
+        )}
+
+        {config.enabled && onToggleShaderPause && (
+          <button
+            type="button"
+            data-testid="btn-shader-play-pause"
+            onClick={onToggleShaderPause}
+            aria-label={shaderPaused ? 'Resume WebGL shader' : 'Pause WebGL shader'}
+            title={shaderPaused ? 'Resume Shader (Shift+Space)' : 'Pause Shader (Shift+Space)'}
+            className="h-7 px-1.5 rounded-md border font-mono-tech text-[10px] font-semibold flex items-center gap-1 transition-all cursor-pointer shrink-0"
+            style={{
+              backgroundColor: shaderPaused
+                ? 'rgba(245, 158, 11, 0.16)'
+                : 'var(--studio-surface-2)',
+              borderColor: shaderPaused
+                ? 'rgba(245, 158, 11, 0.5)'
+                : 'var(--studio-border)',
+              color: shaderPaused ? '#F59E0B' : 'var(--studio-text-secondary)',
+            }}
+          >
+            {shaderPaused ? <Play size={10} /> : <Pause size={10} />}
+          </button>
+        )}
+
         <button
           type="button"
           data-testid="btn-sandbox-toggle"

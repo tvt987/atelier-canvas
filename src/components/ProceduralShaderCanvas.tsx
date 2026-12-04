@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   VERTEX_SHADER_ES300,
   getFragmentShaderSource,
@@ -7,6 +7,12 @@ import {
   type ShaderPresetId,
   type ShaderStudioConfig,
 } from '../engines/shaderStudioEngine';
+import {
+  computeDampFactor,
+  createFpsTelemetryTracker,
+  formatFpsTelemetry,
+  shouldRunRafLoop,
+} from '../engines/studioMotion';
 
 export type ShaderRendererBackend = 'webgl2' | 'canvas2d';
 
@@ -18,6 +24,8 @@ interface ProceduralShaderCanvasProps {
   pointerNorm?: { x: number; y: number };
   className?: string;
   testId?: string;
+  paused?: boolean;
+  fpsPillRef?: RefObject<HTMLSpanElement | null>;
   onRendererReady?: (backend: ShaderRendererBackend) => void;
 }
 
@@ -219,6 +227,8 @@ export function ProceduralShaderCanvas({
   pointerNorm,
   className = '',
   testId = 'procedural-shader-canvas',
+  paused = false,
+  fpsPillRef,
   onRendererReady,
 }: ProceduralShaderCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -226,6 +236,11 @@ export function ProceduralShaderCanvas({
   const safeConfig = sanitizeShaderConfig(config);
   const configRef = useRef<ShaderStudioConfig>(safeConfig);
   configRef.current = safeConfig;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const fpsPillRefRef = useRef(fpsPillRef);
+  fpsPillRefRef.current = fpsPillRef;
+  const syncLoopRef = useRef<(() => void) | null>(null);
 
   const pointerTargetRef = useRef<{ x: number; y: number }>({ x: 0.5, y: 0.5 });
   if (pointerNorm) {
@@ -283,24 +298,46 @@ export function ProceduralShaderCanvas({
     onReadyRef.current?.(activeBackend);
 
     let rafId = 0;
-    let lastTs = performance.now();
+    let lastTs = 0;
     // Start well into fluid motion so initial render is lush and organic
     let simTime = 4.6;
     const smoothPtr = { x: 0.5, y: 0.5 };
     const ptrVel = { x: 0, y: 0 };
+    let isDocHidden = typeof document !== 'undefined' ? document.hidden : false;
+    let isCanvasVisible = true;
+    const reducedMotionQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = reducedMotionQuery?.matches ?? false;
+    const onReducedMotionChange = (ev: MediaQueryListEvent) => {
+      reducedMotion = ev.matches;
+    };
+    reducedMotionQuery?.addEventListener?.('change', onReducedMotionChange);
+    const fpsTracker = createFpsTelemetryTracker(500);
+    const setFpsPill = (text: string) => {
+      const targetEl = fpsPillRefRef.current?.current;
+      if (targetEl && targetEl.textContent !== text) {
+        targetEl.textContent = text;
+      }
+    };
 
-    const drawFrame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    const paintFrame = (now: number, advanceClock: boolean) => {
+      const dt = !advanceClock || lastTs === 0 ? 0 : Math.min((now - lastTs) / 1000, 0.05);
       lastTs = now;
       const cfg = configRef.current;
-      simTime += dt * cfg.speed;
+      const motionScale = reducedMotion ? 0.2 : 1.0;
+      simTime += dt * cfg.speed * motionScale;
 
       const prevX = smoothPtr.x;
       const prevY = smoothPtr.y;
-      smoothPtr.x += (pointerTargetRef.current.x - smoothPtr.x) * Math.min(1, dt * 8);
-      smoothPtr.y += (pointerTargetRef.current.y - smoothPtr.y) * Math.min(1, dt * 8);
-      ptrVel.x = ptrVel.x * 0.85 + ((smoothPtr.x - prevX) / dt) * 0.15;
-      ptrVel.y = ptrVel.y * 0.85 + ((smoothPtr.y - prevY) / dt) * 0.15;
+      const ptrDamp = computeDampFactor(8, Math.max(dt, 1 / 120));
+      smoothPtr.x += (pointerTargetRef.current.x - smoothPtr.x) * ptrDamp;
+      smoothPtr.y += (pointerTargetRef.current.y - smoothPtr.y) * ptrDamp;
+      const velDecay = Math.pow(0.85, Math.max(dt, 1 / 120) * 60);
+      const safeDt = Math.max(dt, 1 / 120);
+      ptrVel.x = ptrVel.x * velDecay + ((smoothPtr.x - prevX) / safeDt) * (1 - velDecay);
+      ptrVel.y = ptrVel.y * velDecay + ((smoothPtr.y - prevY) / safeDt) * (1 - velDecay);
 
       if (gl && bundle) {
         if (bundle.preset !== cfg.preset) {
@@ -347,20 +384,82 @@ export function ProceduralShaderCanvas({
         );
       }
 
+      if (advanceClock) {
+        const sample = fpsTracker.sample(now);
+        if (sample) {
+          setFpsPill(sample.label);
+        }
+      }
+    };
+
+    const drawFrame = (now: number) => {
+      if (!shouldRunRafLoop(isDocHidden, isCanvasVisible, pausedRef.current)) {
+        rafId = 0;
+        return;
+      }
+      paintFrame(now, true);
       rafId = window.requestAnimationFrame(drawFrame);
     };
 
+    const syncLoopState = () => {
+      if (shouldRunRafLoop(isDocHidden, isCanvasVisible, pausedRef.current)) {
+        if (!rafId) {
+          lastTs = 0;
+          fpsTracker.reset();
+          rafId = window.requestAnimationFrame(drawFrame);
+        }
+      } else {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastTs = 0;
+        fpsTracker.reset();
+        paintFrame(performance.now(), false);
+        setFpsPill(formatFpsTelemetry(0, 0, true));
+      }
+    };
+
+    syncLoopRef.current = syncLoopState;
+
+    const onVisibilityChange = () => {
+      isDocHidden = document.hidden;
+      syncLoopState();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              isCanvasVisible = entries[0]?.isIntersecting ?? true;
+              syncLoopState();
+            },
+            { threshold: 0.05 },
+          )
+        : null;
+    intersectionObserver?.observe(canvas);
+
     // Paint frame 0 synchronously so screenshots & first paint never flash empty
-    drawFrame(lastTs);
+    paintFrame(performance.now(), false);
+    syncLoopState();
 
     return () => {
+      syncLoopRef.current = null;
       window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      intersectionObserver?.disconnect();
+      reducedMotionQuery?.removeEventListener?.('change', onReducedMotionChange);
       if (gl && bundle) {
         gl.deleteProgram(bundle.program);
         if (bundle.vao) gl.deleteVertexArray(bundle.vao);
       }
     };
   }, [width, height]);
+
+  useEffect(() => {
+    syncLoopRef.current?.();
+  }, [paused]);
 
   return (
     <canvas

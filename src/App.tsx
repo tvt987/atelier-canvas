@@ -72,6 +72,7 @@ import {
   type ShaderPresetId,
   type ShaderStudioConfig,
 } from './engines/shaderStudioEngine';
+import { resolveAtelierStudioShortcut } from './engines/studioMotion';
 import { LABELS } from './i18n/labels';
 import { TopBar } from './components/TopBar';
 import { ToolDock } from './components/ToolDock';
@@ -185,6 +186,8 @@ export function App() {
   const [variantMatrixOpen, setVariantMatrixOpen] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [enterpriseOpen, setEnterpriseOpen] = useState(false);
+  const [shaderPaused, setShaderPaused] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [coDesignerActive, setCoDesignerActive] = useState(false);
   const [coDesignerStep, setCoDesignerStep] = useState(0);
   const [collabTelemetry, setCollabTelemetry] = useState<CollabSyncTelemetry>({
@@ -1192,6 +1195,41 @@ export function App() {
 
       if (isEditableTarget(e.target) || playerOpen) return;
 
+      // Wave 9 VIP Pro Studio Shortcuts (1-4 modes, Shift+Space shader play/pause, Shift+R reset, Shift+L EN/VI, ? legend)
+      const studioAction = resolveAtelierStudioShortcut(e);
+      if (studioAction) {
+        switch (studioAction.type) {
+          case 'select_mode':
+            e.preventDefault();
+            if (studioAction.index === 0) setUiMode('design');
+            else if (studioAction.index === 1) setUiMode('prototype');
+            else if (studioAction.index === 2) setUiMode('dev');
+            else if (studioAction.index === 3) setStack3D((v) => !v);
+            return;
+          case 'toggle_shader_pause':
+            e.preventDefault();
+            setShaderPaused((p) => !p);
+            return;
+          case 'reset_view':
+            e.preventDefault();
+            handleFitToScreen();
+            setShaderConfig(DEFAULT_SHADER_CONFIG);
+            return;
+          case 'toggle_locale':
+            e.preventDefault();
+            setLocale((l) => (l === 'en' ? 'vi' : 'en'));
+            return;
+          case 'toggle_help':
+            e.preventDefault();
+            setShortcutsOpen((v) => !v);
+            return;
+          case 'close_overlays':
+            setShortcutsOpen(false);
+            setCommandOpen(false);
+            return;
+        }
+      }
+
       if (e.code === 'Space') {
         e.preventDefault();
         setSpacePressed(true);
@@ -1368,6 +1406,8 @@ export function App() {
         onOpenVariantMatrix={() => setVariantMatrixOpen(true)}
         onOpenTokenCompiler={() => setTokenCompilerOpen(true)}
         onOpenExportModal={() => setExportOpen(true)}
+        onToggleShortcutsHelp={() => setShortcutsOpen((v) => !v)}
+        shortcutsOpen={shortcutsOpen}
         labels={labels}
       />
 
@@ -1425,6 +1465,8 @@ export function App() {
           onUpdateShaderConfig={handleUpdateShaderConfig}
           onSelectShaderPreset={handleSelectShaderPreset}
           onSelectShaderPalette={handleSelectShaderPalette}
+          shaderPaused={shaderPaused}
+          onToggleShaderPause={() => setShaderPaused((p) => !p)}
           sandboxOpen={sandboxOpen}
           onToggleSandbox={() =>
             setSandboxOpen((prev) => {
@@ -1509,6 +1551,67 @@ export function App() {
         >
           {studioNotice}
         </div>
+      )}
+
+      {shortcutsOpen && (
+        <aside
+          role="dialog"
+          aria-label={locale === 'vi' ? 'Phím tắt Atelier Canvas' : 'Atelier Canvas Studio Shortcuts'}
+          data-testid="studio-shortcut-legend"
+          className="fixed bottom-4 right-4 z-50 w-[316px] max-w-[calc(100vw-2rem)] rounded-xl border p-3.5 shadow-2xl backdrop-blur-md"
+          style={{
+            backgroundColor: 'var(--studio-surface)',
+            borderColor: 'var(--studio-border-strong)',
+            color: 'var(--studio-text)',
+          }}
+        >
+          <div
+            className="flex items-center justify-between gap-2 pb-2 mb-2 border-b"
+            style={{ borderColor: 'var(--studio-border)' }}
+          >
+            <span
+              className="font-mono-tech text-[11px] font-bold uppercase tracking-wider"
+              style={{ color: 'var(--studio-cyan)' }}
+            >
+              {locale === 'vi' ? 'Phím tắt Studio' : 'Studio Shortcuts'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(false)}
+              aria-label="Close shortcuts legend"
+              className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded hover:bg-white/10 cursor-pointer"
+              style={{ color: 'var(--studio-text-muted)' }}
+            >
+              ESC
+            </button>
+          </div>
+          <div className="space-y-1.5 text-xs">
+            {[
+              ['1 - 4', locale === 'vi' ? 'Design / Prototype / Dev / 3D Z-Stack' : 'Design / Prototype / Dev / 3D Z-Stack'],
+              ['Shift+Space', locale === 'vi' ? 'Tạm dừng / Chạy WebGL2 Shader' : 'Pause / Resume WebGL2 Shader'],
+              ['Space', locale === 'vi' ? 'Giữ để kéo khung vẽ (Pan)' : 'Hold to Pan Canvas'],
+              ['Shift+R', locale === 'vi' ? 'Đặt lại góc nhìn & Shader mặc định' : 'Reset Viewport & Shader'],
+              ['Shift+L', locale === 'vi' ? 'Đổi ngôn ngữ EN / VI' : 'Toggle EN / VI Locale'],
+              ['V / R / O / T', locale === 'vi' ? 'Công cụ Chọn / Chữ nhật / Elip / Chữ' : 'Select / Rect / Ellipse / Text Tools'],
+              ['Ctrl+K', locale === 'vi' ? 'Mở bảng lệnh nhanh' : 'Open Command Palette'],
+              ['?', locale === 'vi' ? 'Hiện / Ẩn bảng phím tắt' : 'Toggle Shortcut Legend'],
+            ].map(([k, desc]) => (
+              <div key={k} className="flex items-center justify-between gap-2">
+                <span style={{ color: 'var(--studio-text-secondary)' }}>{desc}</span>
+                <kbd
+                  className="font-mono-tech text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0"
+                  style={{
+                    backgroundColor: 'var(--studio-surface-2)',
+                    borderColor: 'var(--studio-border-strong)',
+                    color: 'var(--studio-cyan)',
+                  }}
+                >
+                  {k}
+                </kbd>
+              </div>
+            ))}
+          </div>
+        </aside>
       )}
 
       {commandOpen && (

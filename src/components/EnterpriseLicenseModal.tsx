@@ -317,6 +317,7 @@ export function EnterpriseLicenseModal({
                     data-testid="mbbank-vietqr-img"
                     src={vietQrUrl}
                     alt={`MBBank VietQR ${ENTERPRISE_LICENSE_CONFIG.accountNumber} ${ENTERPRISE_LICENSE_CONFIG.accountHolder}`}
+                    decoding="async"
                     onError={() => setQrLoadError(true)}
                     className="w-full max-w-[228px] h-auto object-contain rounded-md"
                   />

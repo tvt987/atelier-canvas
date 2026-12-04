@@ -739,7 +739,7 @@ export function instantiateAssetKitItem(
           width: 288,
           height: 70,
           fill: { kind: 'none', color: 'transparent' },
-          text: '$ npx atelier compile --tailwind-v4\n✓ Synced 8 tokens  ·  0 WCAG errors\n✓ Exported React 19 bundle (14ms)',
+          text: '$ npx atelier compile --tailwind-v4\n[OK] Synced 8 tokens  ·  0 WCAG errors\n[OK] Exported React 19 bundle (14ms)',
           fontFamily: 'JetBrains Mono',
           fontWeight: 500,
           fontSize: 11,

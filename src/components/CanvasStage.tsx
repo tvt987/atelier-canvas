@@ -129,6 +129,8 @@ interface CanvasStageProps {
   onUpdateShaderConfig: (patch: Partial<ShaderStudioConfig>) => void;
   onSelectShaderPreset: (preset: ShaderPresetId) => void;
   onSelectShaderPalette: (paletteId: ShaderPaletteId) => void;
+  shaderPaused?: boolean;
+  onToggleShaderPause?: () => void;
   sandboxOpen: boolean;
   onToggleSandbox: () => void;
   codeDrawerOpen: boolean;
@@ -250,6 +252,8 @@ export function CanvasStage({
   onUpdateShaderConfig,
   onSelectShaderPreset,
   onSelectShaderPalette,
+  shaderPaused = false,
+  onToggleShaderPause,
   sandboxOpen,
   onToggleSandbox,
   codeDrawerOpen,
@@ -276,6 +280,7 @@ export function CanvasStage({
   labels,
 }: CanvasStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const shaderFpsPillRef = useRef<HTMLSpanElement>(null);
   const [stageSize, setStageSize] = useState({ width: 960, height: 640 });
   const [pointerCanvas, setPointerCanvas] = useState<Point>({ x: 0, y: 0 });
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
@@ -1360,6 +1365,7 @@ export function CanvasStage({
           <img
             src={node.imageSrc}
             alt={node.name}
+            decoding="async"
             draggable={false}
             className="w-full h-full pointer-events-none select-none"
             style={{
@@ -1638,6 +1644,9 @@ export function CanvasStage({
         onSelectPalette={onSelectShaderPalette}
         onToggleSandbox={onToggleSandbox}
         onToggleCodeDrawer={onToggleCodeDrawer}
+        shaderPaused={shaderPaused}
+        onToggleShaderPause={onToggleShaderPause}
+        fpsPillRef={shaderFpsPillRef}
       />
 
       <div
@@ -2038,6 +2047,8 @@ export function CanvasStage({
                   borderRadius={activeBoard.radius}
                   pointerNorm={artboardPointerNorm}
                   testId="procedural-shader-canvas-3d"
+                  paused={shaderPaused}
+                  fpsPillRef={shaderFpsPillRef}
                   onRendererReady={setRendererBackend}
                 />
               )}
@@ -2334,6 +2345,8 @@ export function CanvasStage({
                         pointerNorm={artboardPointerNorm}
                         className="absolute inset-0"
                         testId="procedural-shader-canvas"
+                        paused={shaderPaused}
+                        fpsPillRef={shaderFpsPillRef}
                         onRendererReady={setRendererBackend}
                       />
                     )}

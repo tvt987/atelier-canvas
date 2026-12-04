@@ -312,6 +312,7 @@ export function PrototypePlayerModal({
               <img
                 src={node.imageSrc}
                 alt={node.name}
+                decoding="async"
                 className="w-full h-full pointer-events-none"
                 style={{
                   objectFit: node.objectFit ?? 'cover',

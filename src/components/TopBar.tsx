@@ -76,6 +76,8 @@ interface TopBarProps {
   onOpenVariantMatrix: () => void;
   onOpenTokenCompiler: () => void;
   onOpenExportModal: () => void;
+  onToggleShortcutsHelp?: () => void;
+  shortcutsOpen?: boolean;
   labels: StudioLabels;
 }
 
@@ -119,6 +121,8 @@ export function TopBar({
   onOpenVariantMatrix,
   onOpenTokenCompiler,
   onOpenExportModal,
+  onToggleShortcutsHelp,
+  shortcutsOpen,
   labels,
 }: TopBarProps) {
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
@@ -803,6 +807,28 @@ export function TopBar({
             <Command size={12} strokeWidth={1.5} />
             <span className="hidden md:inline">K</span>
           </button>
+
+          {onToggleShortcutsHelp && (
+            <button
+              type="button"
+              data-testid="shortcut-legend-toggle-btn"
+              onClick={onToggleShortcutsHelp}
+              aria-label="Keyboard shortcuts (?)"
+              title={locale === 'vi' ? 'Phím tắt Studio (?)' : 'Studio Shortcuts (?)'}
+              className="hidden lg:flex w-8 h-8 rounded-lg border font-mono-tech text-[11px] font-bold items-center justify-center cursor-pointer transition-colors"
+              style={{
+                backgroundColor: shortcutsOpen
+                  ? 'var(--studio-accent)'
+                  : 'var(--studio-surface-2)',
+                borderColor: shortcutsOpen
+                  ? 'var(--studio-accent)'
+                  : 'var(--studio-border)',
+                color: shortcutsOpen ? '#FFFFFF' : 'var(--studio-text-secondary)',
+              }}
+            >
+              ?
+            </button>
+          )}
 
           <button
             type="button"
