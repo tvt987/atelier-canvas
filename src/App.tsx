@@ -719,7 +719,7 @@ export function App() {
         />
       </Suspense>
 
-      {/* Compact Toast Notice (Zero backdrop-blur!) */}
+      {/* Compact Toast Notice (Zero!) */}
       {studioNotice && (
         <div
           data-testid="studio-notice"

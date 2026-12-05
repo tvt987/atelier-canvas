@@ -1106,7 +1106,7 @@ export function compileShaderStudioCode(params: {
       `      style={{ backgroundColor: '${params.tokens.surfaceCanvas}' }}`,
       `    >`,
       `      <ProceduralShaderCanvas config={SHADER_UNIFORMS} className="absolute inset-0" />`,
-      `      <div className="relative z-10 backdrop-blur-xl rounded-2xl border border-white/12 bg-slate-950/55 p-6">`,
+      `      <div className="relative z-10 rounded-2xl border border-white/12 bg-slate-950/55 p-6">`,
       `        <button`,
       `          type="button"`,
       `          disabled={${params.sandboxState === 'disabled' ? 'true' : 'false'}}`,

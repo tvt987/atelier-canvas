@@ -639,7 +639,7 @@ export function AtelierWorkbenchCanvas({
           </>
         )}
 
-        {/* Top-Left Live Mode Status Pill (Rule 7 dynamic state indicator, ZERO backdrop-blur) */}
+        {/* Top-Left Live Mode Status Pill (Rule 7 dynamic state indicator, ZERO) */}
         <div
           data-testid="stage-mode-hud"
           className="absolute top-7 left-7 z-20 px-2.5 py-1 rounded-lg border font-mono-tech text-[10px] font-semibold flex items-center gap-2 pointer-events-none"
@@ -651,7 +651,7 @@ export function AtelierWorkbenchCanvas({
           <span style={{ color: '#0891B2' }}>{booleanOp.toUpperCase()} · {Math.round(boolEval.resultArea).toLocaleString()} px²</span>
         </div>
 
-        {/* 2.5D Isometric Z-Stack Floating HUD (Zero backdrop-blur, Same Persistent Canvas!) */}
+        {/* 2.5D Isometric Z-Stack Floating HUD (Zero, Same Persistent Canvas!) */}
         {stack3D && (
           <div
             data-testid="zstack-hud"
@@ -974,7 +974,7 @@ export function AtelierWorkbenchCanvas({
           </div>
         )}
 
-        {/* Bottom-Left Compact Telemetry & Ctrl+Scroll Zoom Hint (Zero backdrop-blur) */}
+        {/* Bottom-Left Compact Telemetry & Ctrl+Scroll Zoom Hint (Zero) */}
         <div
           className="absolute bottom-3 left-7 z-20 h-7 px-3 rounded-full border flex items-center gap-2.5 font-mono-tech text-[10px] font-medium whitespace-nowrap pointer-events-none"
           style={{ backgroundColor: hudBg, borderColor: hudBorder, color: hudText }}

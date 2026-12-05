@@ -1672,7 +1672,7 @@ export function CanvasStage({
         <div
           data-testid="responsive-viewport-toolbar"
           onPointerDown={(e) => e.stopPropagation()}
-          className="hidden sm:flex absolute top-8 left-8 z-30 items-center gap-1 p-0.5 rounded-lg border backdrop-blur-md shadow-lg"
+          className="hidden sm:flex absolute top-8 left-8 z-30 items-center gap-1 p-0.5 rounded-lg border shadow-lg"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--studio-surface) 92%, transparent)',
             borderColor: 'var(--studio-border-strong)',
@@ -1761,7 +1761,7 @@ export function CanvasStage({
           data-testid="btn-stage-backdrop-toggle"
           onClick={onToggleCanvasBackdrop}
           title="Switch Canvas Surface: Light Studio (#F4F5F7) / Dark Figma (#0A0B0E)"
-          className="h-7 px-2.5 rounded-lg border backdrop-blur-md font-mono-tech text-[10px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+          className="h-7 px-2.5 rounded-lg border font-mono-tech text-[10px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
           style={{
             backgroundColor:
               canvasBackdrop === 'daylight'
@@ -1794,7 +1794,7 @@ export function CanvasStage({
           data-testid="btn-toggle-measure"
           onClick={() => setMeasureToggle((v) => !v)}
           title="Measure distances between layers (or hold Alt while hovering)"
-          className="h-7 px-2.5 rounded-lg border backdrop-blur-md font-mono-tech text-[10px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+          className="h-7 px-2.5 rounded-lg border font-mono-tech text-[10px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
           style={{
             backgroundColor: measureActive
               ? 'rgba(244, 63, 94, 0.2)'
@@ -1814,7 +1814,7 @@ export function CanvasStage({
           data-testid="btn-toggle-3dstack"
           onClick={onToggleStack3D}
           title="3D Z-Stack Exploder — Separate Shader, Glass, Cards & Typography into Interactive 3D Strata"
-          className="h-7 px-2.5 rounded-lg border backdrop-blur-md font-mono-tech text-[10px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+          className="h-7 px-2.5 rounded-lg border font-mono-tech text-[10px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
           style={{
             backgroundColor: stack3D
               ? 'rgba(99, 102, 241, 0.28)'
@@ -1833,7 +1833,7 @@ export function CanvasStage({
 
       {/* Drag & Drop File Overlay */}
       {isDragOverFile && (
-        <div className="absolute inset-4 z-50 rounded-2xl border-2 border-dashed border-cyan-400 bg-cyan-500/10 backdrop-blur-sm flex items-center justify-center pointer-events-none">
+        <div className="absolute inset-4 z-50 rounded-2xl border-2 border-dashed border-cyan-400 bg-cyan-500/10 flex items-center justify-center pointer-events-none">
           <div className="px-5 py-3 rounded-xl bg-[#0F131D] border border-cyan-400/50 flex items-center gap-2.5 text-cyan-200 font-display font-semibold text-sm shadow-2xl">
             <Upload size={16} />
             <span>Drop PNG / JPG / WebP Photo to Insert Layer</span>
@@ -1858,7 +1858,7 @@ export function CanvasStage({
           <div
             data-testid="zstack-hud"
             onPointerDown={(e) => e.stopPropagation()}
-            className="hidden sm:block absolute top-8 left-4 z-40 w-56 rounded-xl border p-3 space-y-2.5 backdrop-blur-md shadow-2xl"
+            className="hidden sm:block absolute top-8 left-4 z-40 w-56 rounded-xl border p-3 space-y-2.5 shadow-2xl"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--studio-surface) 93%, transparent)',
               borderColor: 'var(--studio-border-strong)',
@@ -2114,7 +2114,7 @@ export function CanvasStage({
                   }}
                 />
                 <div
-                  className="px-2.5 py-1 rounded-md border font-mono-tech text-[12px] font-semibold whitespace-nowrap shadow-xl backdrop-blur-md flex items-center gap-1.5"
+                  className="px-2.5 py-1 rounded-md border font-mono-tech text-[12px] font-semibold whitespace-nowrap shadow-xl flex items-center gap-1.5"
                   style={{
                     backgroundColor: 'rgba(11, 14, 22, 0.94)',
                     borderColor: `${stratum.accentColor}CC`,
@@ -3023,7 +3023,7 @@ export function CanvasStage({
           <div
             data-testid="canvas-minimap"
             onPointerDown={(e) => e.stopPropagation()}
-            className="hidden lg:block absolute right-3 bottom-3 z-30 rounded-xl border backdrop-blur-md overflow-hidden shadow-xl"
+            className="hidden lg:block absolute right-3 bottom-3 z-30 rounded-xl border overflow-hidden shadow-xl"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--studio-surface) 90%, transparent)',
               borderColor: 'var(--studio-border-strong)',
@@ -3123,7 +3123,7 @@ export function CanvasStage({
 
       {/* Bottom-Left Floating Telemetry Pill */}
       <div
-        className="absolute bottom-3 left-9 z-20 h-7 px-3.5 rounded-full border flex items-center gap-3 text-[10px] font-mono-tech whitespace-nowrap backdrop-blur-md pointer-events-none"
+        className="absolute bottom-3 left-9 z-20 h-7 px-3.5 rounded-full border flex items-center gap-3 text-[10px] font-mono-tech whitespace-nowrap pointer-events-none"
         style={{
           backgroundColor: 'color-mix(in srgb, var(--studio-surface) 88%, transparent)',
           borderColor: 'var(--studio-border-strong)',

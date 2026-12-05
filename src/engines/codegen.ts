@@ -230,7 +230,7 @@ function buildNodeJsx(
   }
 
   if (node.blur > 0) {
-    classes.push(`backdrop-blur-[${node.blur}px]`);
+    classes.push(`-[${node.blur}px]`);
   }
 
   const shadowTw = shadowToTailwind(node.shadow);

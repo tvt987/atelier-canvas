@@ -471,7 +471,7 @@ export function PrototypePlayerModal({
         <div
           data-testid="proto-modal-overlay"
           onClick={() => setOverlayArtboardId(null)}
-          className="absolute inset-0 z-30 bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
+          className="absolute inset-0 z-30 bg-black/65 flex items-center justify-center p-4"
         >
           {(() => {
             const ovScale = Math.min(
@@ -532,14 +532,14 @@ export function PrototypePlayerModal({
   return (
     <div
       data-testid="prototype-player-modal"
-      className="fixed inset-0 z-50 flex flex-col bg-[#06070B]/95 backdrop-blur-xl text-slate-100 select-none"
+      className="fixed inset-0 z-50 flex flex-col bg-[#06070B]/95 text-slate-100 select-none"
       style={{
         backgroundImage:
           'radial-gradient(circle at 50% 0%, rgba(99,102,241,0.16), transparent 55%), radial-gradient(circle at 80% 90%, rgba(6,182,212,0.12), transparent 50%)',
       }}
     >
       {/* Top Presenter Bar with Multi-Screen Breadcrumb */}
-      <header className="h-14 px-4 sm:px-5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0 bg-[#0B0D13]/85 backdrop-blur-md">
+      <header className="h-14 px-4 sm:px-5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0 bg-[#0B0D13]/85">
         <div className="flex items-center gap-2 min-w-0">
           {(navHistory.length > 0 || overlayBoard) && (
             <button
