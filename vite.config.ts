@@ -15,38 +15,46 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+          const n = id.split('\\').join('/');
+          if (
+            n.includes('node_modules/react/') ||
+            n.includes('node_modules/react-dom/') ||
+            n.includes('node_modules/scheduler/')
+          ) {
             return 'react';
           }
-          if (id.includes('node_modules/lucide-react')) {
-            return 'vendor-icons';
-          }
-          if (id.includes('componentVariantEngine')) {
-            return 'variant-matrix-engine';
-          }
-          if (id.includes('shaderStudioEngine')) {
-            return 'shader-studio-engine';
+          if (n.includes('node_modules/yjs/') || n.includes('node_modules/lib0/')) {
+            return 'vendor-yjs';
           }
           if (
-            id.includes('ProceduralShaderCanvas') ||
-            id.includes('ShaderStudioBar')
+            n.includes('/src/components/DeepWorkbenchDeck') ||
+            n.includes('/src/components/TokenCompilerModal') ||
+            n.includes('/src/components/ComponentVariantStudio') ||
+            n.includes('/src/components/ExportModal') ||
+            n.includes('/src/components/CommandPalette') ||
+            n.includes('/src/components/LiveCodeSandboxDrawer') ||
+            n.includes('/src/components/PrototypePlayerModal') ||
+            n.includes('/src/components/EnterpriseLicenseModal') ||
+            n.includes('/src/components/DesignTokensStudio') ||
+            n.includes('/src/engines/componentVariantEngine') ||
+            n.includes('/src/engines/tokenCompilerEngine') ||
+            n.includes('/src/engines/codegen') ||
+            n.includes('/src/engines/exporter') ||
+            n.includes('/src/engines/commands')
           ) {
-            return 'shader-studio-ui';
+            return 'workbench-deep';
           }
-          if (id.includes('/src/engines/') || id.includes('\\src\\engines\\')) {
+          if (
+            n.includes('node_modules/lucide-react/') ||
+            n.includes('/src/graphics/') ||
+            n.includes('/src/components/AtelierWorkbenchCanvas') ||
+            n.includes('/src/components/StudioSideRails') ||
+            n.includes('/src/components/ToolDock')
+          ) {
+            return 'studio-stage';
+          }
+          if (n.includes('/src/engines/')) {
             return 'engines';
-          }
-          if (
-            id.includes('/src/components/InspectorPanel') ||
-            id.includes('\\src\\components\\InspectorPanel') ||
-            id.includes('/src/components/LayersPanel') ||
-            id.includes('\\src\\components\\LayersPanel') ||
-            id.includes('/src/components/TopBar') ||
-            id.includes('\\src\\components\\TopBar') ||
-            id.includes('/src/components/ToolDock') ||
-            id.includes('\\src\\components\\ToolDock')
-          ) {
-            return 'studio-panels';
           }
           return undefined;
         },

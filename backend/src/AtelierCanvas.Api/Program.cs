@@ -209,6 +209,45 @@ app.MapPost("/api/v1/design/variant-audit", (VariantAuditRequest request) =>
     }
 });
 
+app.MapPost("/api/v1/geometry/evaluate", (GeometryEvaluateRequest request) =>
+{
+    var bezier = request.Bezier;
+    var point = GeometryKernel.EvaluateCubicBezier(bezier, Math.Clamp(request.T, 0.0, 1.0));
+    var tangent = GeometryKernel.CubicBezierUnitTangent(bezier, Math.Clamp(request.T, 0.0, 1.0));
+    var arcLength = GeometryKernel.CubicBezierArcLength(bezier, 16, 1.0);
+    var boolResult = request.RectA.HasValue && request.RectB.HasValue
+        ? GeometryKernel.EvaluateBooleanRectOp(request.RectA.Value, request.RectB.Value, request.BooleanOp ?? "union")
+        : null;
+
+    return Results.Ok(new
+    {
+        point,
+        tangent,
+        arcLength,
+        booleanResult = boolResult
+    });
+});
+
+app.MapPost("/api/v1/color/apca-oklch", (ColorScienceRequest request) =>
+{
+    var contrast = !string.IsNullOrWhiteSpace(request.TextHex) && !string.IsNullOrWhiteSpace(request.BackgroundHex)
+        ? ColorScienceEngine.EvaluatePerceptualContrast(request.TextHex, request.BackgroundHex)
+        : null;
+    var gamut = request.Oklch.HasValue
+        ? ColorScienceEngine.OklchToSrgbGamutClipped(request.Oklch.Value.L, request.Oklch.Value.C, request.Oklch.Value.H)
+        : null;
+
+    return Results.Ok(new { contrast, gamut });
+});
+
+app.MapPost("/api/v1/crdt/converge", (CrdtConvergeRequest request) =>
+{
+    var converged = CrdtConvergenceEngine.ConvergeLwwElementSet(
+        request.Operations ?? [],
+        request.Bias ?? "add");
+    return Results.Ok(converged);
+});
+
 app.Run();
 
 static bool TryParseVersionFromIfMatch(string raw, out long version)
@@ -236,6 +275,25 @@ public sealed record PutDocumentRequestBody(
     string? TemplateId,
     JsonElement Payload,
     string? UpdatedBy
+);
+
+public sealed record GeometryEvaluateRequest(
+    CubicBezierSegment Bezier,
+    double T = 0.5,
+    RectBounds? RectA = null,
+    RectBounds? RectB = null,
+    string? BooleanOp = "union"
+);
+
+public sealed record ColorScienceRequest(
+    string? TextHex,
+    string? BackgroundHex,
+    OklchColor? Oklch
+);
+
+public sealed record CrdtConvergeRequest(
+    IReadOnlyList<LwwElementOp>? Operations,
+    string? Bias = "add"
 );
 
 public partial class Program { }

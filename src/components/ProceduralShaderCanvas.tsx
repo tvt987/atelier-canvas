@@ -271,7 +271,7 @@ export function ProceduralShaderCanvas({
         antialias: true,
         alpha: true,
         premultipliedAlpha: false,
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: false,
         powerPreference: 'high-performance',
       });
     } catch {

@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import type { CollaboratorCursor, DocumentState } from '../types/canvas';
+import type { DocumentState } from '../types/canvas';
 
 const CHANNEL_NAME = 'atelier-canvas-yjs-v1';
 
@@ -128,42 +128,4 @@ export function syncTwoCrdtRooms(a: AtelierCrdtRoom, b: AtelierCrdtRoom): void {
   a.applyRemoteUpdate(updateB);
 }
 
-const COLLABORATOR_ACTIVITIES = [
-  'Auditing 8px grid rhythm',
-  'Inspecting glass blur elevation',
-  'Reviewing typography hierarchy',
-  'Verifying CTA contrast ratio',
-  'Checking token bindings',
-];
-
-export function computeCoDesignerStep(
-  doc: DocumentState,
-  stepIndex: number,
-  active: boolean,
-): CollaboratorCursor {
-  const visibleNodes = doc.nodes.filter((n) => n.visible);
-  const target =
-    visibleNodes.length > 0
-      ? visibleNodes[stepIndex % visibleNodes.length]
-      : null;
-
-  const x = target
-    ? Math.round(target.x + target.width * 0.62)
-    : Math.round(doc.artboard.width * 0.5);
-  const y = target
-    ? Math.round(target.y + target.height * 0.42)
-    : Math.round(doc.artboard.height * 0.5);
-
-  return {
-    id: 'co-designer-linh',
-    name: 'Linh',
-    role: 'Lead Designer',
-    initials: 'LN',
-    color: '#06B6D4',
-    x,
-    y,
-    activity:
-      COLLABORATOR_ACTIVITIES[stepIndex % COLLABORATOR_ACTIVITIES.length],
-    active,
-  };
-}
+export { computeCoDesignerStep, computeSecondaryCoDesigner } from './coDesigner';

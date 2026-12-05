@@ -302,7 +302,7 @@ export function ComponentVariantStudio({
     <div
       data-testid="variant-studio-backdrop"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/75 backdrop-blur-md overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/78 overflow-y-auto"
     >
       <div
         data-testid="variant-studio-modal"

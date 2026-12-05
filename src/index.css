@@ -1,68 +1,52 @@
 @import "tailwindcss";
 
 @layer base {
-  :root {
-    --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  :root,
+  html.light {
+    --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --font-editorial: 'Cormorant Garamond', Georgia, serif;
 
-    --studio-canvas: #0A0B0E;
-    --studio-surface: #111318;
-    --studio-surface-2: #171A21;
-    --studio-surface-hover: #1E222B;
-    --studio-border: rgba(255, 255, 255, 0.08);
-    --studio-border-strong: rgba(255, 255, 255, 0.14);
-    --studio-text: #F4F5F8;
-    --studio-text-secondary: #9CA3B4;
-    --studio-text-muted: #666E80;
-    --studio-accent: #6366F1;
-    --studio-accent-soft: rgba(99, 102, 241, 0.16);
-    --studio-cyan: #06B6D4;
-    --studio-proto: #10B981;
-    --studio-snap: #F43F5E;
-    --studio-grid-dot: rgba(255, 255, 255, 0.09);
-    --studio-grid-major: rgba(255, 255, 255, 0.035);
-    --studio-ruler-bg: #0E1015;
-    --studio-ruler-tick: rgba(255, 255, 255, 0.18);
-  }
-
-  html.light {
-    --studio-canvas: #F4F5F7;
+    --studio-canvas: #F3F5F9;
     --studio-surface: #FFFFFF;
-    --studio-surface-2: #F8F9FB;
-    --studio-surface-hover: #EBEEF3;
-    --studio-border: rgba(15, 23, 42, 0.09);
-    --studio-border-strong: rgba(15, 23, 42, 0.16);
+    --studio-surface-2: #F7F9FC;
+    --studio-surface-hover: #EDF1F7;
+    --studio-border: rgba(15, 23, 42, 0.11);
+    --studio-border-strong: rgba(15, 23, 42, 0.18);
     --studio-text: #0F172A;
-    --studio-text-secondary: #475569;
-    --studio-text-muted: #64748B;
+    --studio-text-secondary: #334155;
+    --studio-text-muted: #475569;
     --studio-accent: #4F46E5;
-    --studio-accent-soft: rgba(79, 70, 229, 0.11);
+    --studio-accent-soft: rgba(79, 70, 229, 0.12);
     --studio-cyan: #0891B2;
     --studio-proto: #059669;
     --studio-snap: #E11D48;
-    --studio-grid-dot: rgba(15, 23, 42, 0.14);
-    --studio-grid-major: rgba(15, 23, 42, 0.045);
+    --studio-grid-dot: rgba(15, 23, 42, 0.15);
+    --studio-grid-major: rgba(15, 23, 42, 0.05);
     --studio-ruler-bg: #FFFFFF;
     --studio-ruler-tick: rgba(15, 23, 42, 0.24);
   }
 
-  /* Scoped Dual Daylight (#F4F5F7 Figma Light UI) / Obsidian (#0A0B0E Dark Figma) Canvas Stage Backdrop */
-  [data-canvas-backdrop='daylight'] {
-    --studio-canvas: #F4F5F7;
-    --studio-grid-dot: rgba(15, 23, 42, 0.14);
-    --studio-grid-major: rgba(15, 23, 42, 0.045);
-    --studio-ruler-bg: #FFFFFF;
-    --studio-ruler-tick: rgba(15, 23, 42, 0.24);
-  }
-
-  [data-canvas-backdrop='obsidian'] {
-    --studio-canvas: #0A0B0E;
-    --studio-grid-dot: rgba(255, 255, 255, 0.09);
-    --studio-grid-major: rgba(255, 255, 255, 0.035);
-    --studio-ruler-bg: #0E1015;
-    --studio-ruler-tick: rgba(255, 255, 255, 0.18);
+  html.dark {
+    --studio-canvas: #0A0B10;
+    --studio-surface: #11131B;
+    --studio-surface-2: #171B26;
+    --studio-surface-hover: #1E2433;
+    --studio-border: rgba(255, 255, 255, 0.09);
+    --studio-border-strong: rgba(255, 255, 255, 0.16);
+    --studio-text: #F4F6FA;
+    --studio-text-secondary: #B4BDD0;
+    --studio-text-muted: #8B96AE;
+    --studio-accent: #6366F1;
+    --studio-accent-soft: rgba(99, 102, 241, 0.18);
+    --studio-cyan: #22D3EE;
+    --studio-proto: #10B981;
+    --studio-snap: #FB7185;
+    --studio-grid-dot: rgba(255, 255, 255, 0.10);
+    --studio-grid-major: rgba(255, 255, 255, 0.04);
+    --studio-ruler-bg: #0E1017;
+    --studio-ruler-tick: rgba(255, 255, 255, 0.22);
   }
 
   * {
@@ -70,20 +54,31 @@
     border-color: var(--studio-border);
   }
 
-  html,
-  body,
-  #root {
-    height: 100%;
-    width: 100%;
+  html {
     margin: 0;
     padding: 0;
-    overflow: hidden;
-    overscroll-behavior: contain;
+    width: 100%;
+    overflow-x: clip;
+    background-color: var(--studio-canvas);
+    color: var(--studio-text);
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    width: 100%;
+    overflow-x: clip;
     background-color: var(--studio-canvas);
     color: var(--studio-text);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  #root {
+    min-height: 100%;
+    width: 100%;
   }
 
   button,

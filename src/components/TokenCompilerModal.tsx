@@ -100,7 +100,7 @@ export function TokenCompilerModal({
     <div
       data-testid="token-compiler-backdrop"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/78 overflow-y-auto"
     >
       <div
         data-testid="token-compiler-modal"

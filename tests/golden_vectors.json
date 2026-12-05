@@ -1,0 +1,243 @@
+{
+  "schemaVersion": "11.0.0",
+  "project": "atelier-canvas",
+  "description": "Shared cross-language deterministic golden test vectors verified identically by TypeScript Vitest (FE) and .NET 10 xUnit (BE).",
+  "bezierVectors": [
+    {
+      "id": "symmetric-arch",
+      "p0": { "x": 0.0, "y": 0.0 },
+      "p1": { "x": 40.0, "y": 120.0 },
+      "p2": { "x": 160.0, "y": 120.0 },
+      "p3": { "x": 200.0, "y": 0.0 },
+      "samples": [
+        { "t": 0.0, "x": 0.0, "y": 0.0 },
+        { "t": 0.25, "x": 42.5, "y": 67.5 },
+        { "t": 0.5, "x": 100.0, "y": 90.0 },
+        { "t": 0.75, "x": 157.5, "y": 67.5 },
+        { "t": 1.0, "x": 200.0, "y": 0.0 }
+      ],
+      "arcLength": 287.6250100920244,
+      "midpointTangent": { "x": 1.0, "y": 0.0 }
+    },
+    {
+      "id": "inflected-s-curve",
+      "p0": { "x": 20.0, "y": 180.0 },
+      "p1": { "x": 90.0, "y": 20.0 },
+      "p2": { "x": 210.0, "y": 240.0 },
+      "p3": { "x": 300.0, "y": 60.0 },
+      "samples": [
+        { "t": 0.25, "x": 80.625, "y": 119.0625 },
+        { "t": 0.5, "x": 152.5, "y": 127.5 },
+        { "t": 0.75, "x": 228.125, "y": 132.1875 }
+      ],
+      "arcLength": 344.08154430954073
+    },
+    {
+      "id": "collinear-baseline",
+      "p0": { "x": 0.0, "y": 0.0 },
+      "p1": { "x": 100.0, "y": 0.0 },
+      "p2": { "x": 200.0, "y": 0.0 },
+      "p3": { "x": 300.0, "y": 0.0 },
+      "samples": [
+        { "t": 0.5, "x": 150.0, "y": 0.0 }
+      ],
+      "arcLength": 300.0,
+      "midpointTangent": { "x": 1.0, "y": 0.0 }
+    }
+  ],
+  "affineVectors": [
+    {
+      "id": "rotate90-scale2-translate",
+      "m1": { "tx": 100.0, "ty": 40.0, "rotationDeg": 90.0, "scaleX": 2.0, "scaleY": 2.0 },
+      "m2": { "tx": 10.0, "ty": -5.0, "rotationDeg": 0.0, "scaleX": 1.0, "scaleY": 1.0 },
+      "testPoint": { "x": 15.0, "y": 25.0 },
+      "expectedTransformedPoint": { "x": 60.0, "y": 90.0 },
+      "sourceBounds": { "x": 0.0, "y": 0.0, "width": 40.0, "height": 20.0 },
+      "expectedBounds": { "x": 70.0, "y": 60.0, "width": 40.0, "height": 80.0 }
+    },
+    {
+      "id": "rotate45-uniform-invert",
+      "m1": { "tx": 24.0, "ty": -12.0, "rotationDeg": 45.0, "scaleX": 1.5, "scaleY": 1.5 },
+      "m2": { "tx": 0.0, "ty": 0.0, "rotationDeg": -45.0, "scaleX": 2.0, "scaleY": 1.0 },
+      "testPoint": { "x": 10.0, "y": 10.0 },
+      "expectedTransformedPoint": { "x": 54.0, "y": 3.0 }
+    }
+  ],
+  "booleanBoundsVectors": [
+    {
+      "id": "overlapping-studio-cards",
+      "a": { "x": 40.0, "y": 40.0, "width": 160.0, "height": 120.0 },
+      "b": { "x": 120.0, "y": 80.0, "width": 160.0, "height": 120.0 },
+      "expectedIntersection": { "x": 120.0, "y": 80.0, "width": 80.0, "height": 80.0 },
+      "expectedUnionArea": 32000.0,
+      "expectedSubtractArea": 12800.0,
+      "expectedIntersectArea": 6400.0,
+      "expectedExcludeArea": 25600.0,
+      "expectedIoU": 0.2
+    },
+    {
+      "id": "disjoint-primitives",
+      "a": { "x": 0.0, "y": 0.0, "width": 50.0, "height": 50.0 },
+      "b": { "x": 100.0, "y": 100.0, "width": 60.0, "height": 40.0 },
+      "expectedIntersection": null,
+      "expectedUnionArea": 4900.0,
+      "expectedSubtractArea": 2500.0,
+      "expectedIntersectArea": 0.0,
+      "expectedExcludeArea": 4900.0,
+      "expectedIoU": 0.0
+    }
+  ],
+  "colorContrastVectors": [
+    {
+      "id": "daylight-obsidian-ink",
+      "textHex": "#0F172A",
+      "backgroundHex": "#F4F6FA",
+      "expectedWcagRatio": 16.5,
+      "expectedWcagGrade": "AAA",
+      "expectedApcaLc": 99.12,
+      "expectedPassesAA": true,
+      "expectedPassesAAA": true
+    },
+    {
+      "id": "darkroom-snow-ink",
+      "textHex": "#F8FAFC",
+      "backgroundHex": "#0A0B10",
+      "expectedWcagRatio": 18.79,
+      "expectedWcagGrade": "AAA",
+      "expectedApcaLc": -104.2,
+      "expectedPassesAA": true,
+      "expectedPassesAAA": true
+    },
+    {
+      "id": "white-on-indigo-cta",
+      "textHex": "#FFFFFF",
+      "backgroundHex": "#4F46E5",
+      "expectedWcagRatio": 6.29,
+      "expectedWcagGrade": "AA",
+      "expectedApcaLc": -85.67,
+      "expectedPassesAA": true,
+      "expectedPassesAAA": false
+    },
+    {
+      "id": "canonical-black-on-white",
+      "textHex": "#000000",
+      "backgroundHex": "#FFFFFF",
+      "expectedWcagRatio": 21.0,
+      "expectedWcagGrade": "AAA",
+      "expectedApcaLc": 106.04,
+      "expectedPassesAA": true,
+      "expectedPassesAAA": true
+    },
+    {
+      "id": "canonical-white-on-black",
+      "textHex": "#FFFFFF",
+      "backgroundHex": "#000000",
+      "expectedWcagRatio": 21.0,
+      "expectedWcagGrade": "AAA",
+      "expectedApcaLc": -107.88,
+      "expectedPassesAA": true,
+      "expectedPassesAAA": true
+    },
+    {
+      "id": "wcag-aa-gray-boundary",
+      "textHex": "#767676",
+      "backgroundHex": "#FFFFFF",
+      "expectedWcagRatio": 4.54,
+      "expectedWcagGrade": "AA",
+      "expectedApcaLc": 71.57,
+      "expectedPassesAA": true,
+      "expectedPassesAAA": false
+    },
+    {
+      "id": "low-contrast-slate-fail",
+      "textHex": "#64748B",
+      "backgroundHex": "#151924",
+      "expectedWcagRatio": 3.69,
+      "expectedWcagGrade": "AA-Large",
+      "expectedApcaLc": -27.4,
+      "expectedPassesAA": false,
+      "expectedPassesAAA": false
+    }
+  ],
+  "oklchGamutVectors": [
+    {
+      "id": "indigo-in-gamut",
+      "l": 0.52,
+      "c": 0.23,
+      "h": 274.0,
+      "expectedOutOfGamut": false,
+      "expectedClippedC": 0.23,
+      "expectedHex": "#494CE9"
+    },
+    {
+      "id": "cyan-clipped-gamut",
+      "l": 0.64,
+      "c": 0.14,
+      "h": 208.0,
+      "expectedOutOfGamut": true,
+      "expectedClippedC": 0.110016,
+      "expectedHex": "#009EAF"
+    },
+    {
+      "id": "hyper-emerald-clipped",
+      "l": 0.72,
+      "c": 0.38,
+      "h": 145.0,
+      "expectedOutOfGamut": true,
+      "expectedClippedC": 0.226453,
+      "expectedHex": "#00C737"
+    },
+    {
+      "id": "hyper-vermilion-clipped",
+      "l": 0.6,
+      "c": 0.34,
+      "h": 25.0,
+      "expectedOutOfGamut": true,
+      "expectedClippedC": 0.243241,
+      "expectedHex": "#EF0028"
+    },
+    {
+      "id": "daylight-paper-in-gamut",
+      "l": 0.96,
+      "c": 0.008,
+      "h": 255.0,
+      "expectedOutOfGamut": false,
+      "expectedClippedC": 0.008,
+      "expectedHex": "#EEF2F7"
+    }
+  ],
+  "crdtVectors": {
+    "lamportOrderCases": [
+      { "inLamport": 5, "inActor": "peer-a", "curLamport": 4, "curActor": "peer-z", "expectedNewer": true },
+      { "inLamport": 4, "inActor": "peer-z", "curLamport": 5, "curActor": "peer-a", "expectedNewer": false },
+      { "inLamport": 7, "inActor": "peer-z", "curLamport": 7, "curActor": "peer-a", "expectedNewer": true },
+      { "inLamport": 7, "inActor": "peer-a", "curLamport": 7, "curActor": "peer-z", "expectedNewer": false },
+      { "inLamport": 7, "inActor": "peer-a", "curLamport": 7, "curActor": "peer-a", "expectedNewer": false }
+    ],
+    "lwwSetConvergence": {
+      "bias": "add",
+      "operations": [
+        { "kind": "add", "elementId": "node-hero-card", "value": "Hero Card v1", "lamport": 1, "actorId": "peer-alpha" },
+        { "kind": "add", "elementId": "node-cta-btn", "value": "Deploy CTA", "lamport": 2, "actorId": "peer-beta" },
+        { "kind": "remove", "elementId": "node-cta-btn", "lamport": 3, "actorId": "peer-gamma" },
+        { "kind": "add", "elementId": "node-bezier-arc", "value": "Spline Arc", "lamport": 3, "actorId": "peer-alpha" },
+        { "kind": "add", "elementId": "node-hero-card", "value": "Hero Card v2-beta", "lamport": 4, "actorId": "peer-beta" },
+        { "kind": "add", "elementId": "node-hero-card", "value": "Hero Card v2-zeta", "lamport": 4, "actorId": "peer-zeta" },
+        { "kind": "add", "elementId": "node-cta-btn", "value": "Deploy CTA Restored", "lamport": 5, "actorId": "peer-alpha" },
+        { "kind": "add", "elementId": "node-ephemeral", "value": "Temp", "lamport": 2, "actorId": "peer-alpha" },
+        { "kind": "remove", "elementId": "node-ephemeral", "lamport": 6, "actorId": "peer-beta" }
+      ],
+      "expectedActiveIds": ["node-bezier-arc", "node-cta-btn", "node-hero-card"],
+      "expectedHeroCardValue": "Hero Card v2-zeta",
+      "expectedHeroCardActor": "peer-zeta",
+      "expectedMaxLamport": 6
+    },
+    "concurrentRace": {
+      "writerCount": 6,
+      "initialVersion": 1,
+      "expectedOkCount": 1,
+      "expectedConflictCount": 5,
+      "expectedFinalVersion": 2
+    }
+  }
+}

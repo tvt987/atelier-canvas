@@ -121,7 +121,7 @@ export function ExportModal({ open, onClose, doc, labels }: ExportModalProps) {
     <div
       data-testid="export-modal-backdrop"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/72"
     >
       <div
         data-testid="export-modal"

@@ -72,7 +72,7 @@ export function CommandPalette({
     <div
       data-testid="command-palette-backdrop"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[14vh] px-4 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[14vh] px-4 bg-black/70"
     >
       <div
         data-testid="command-palette"
