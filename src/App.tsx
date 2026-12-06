@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   ChevronDown,
   Code2,
   Cpu,
@@ -77,6 +78,7 @@ const LazyExportModal = lazy(() =>
 const LazyCommandPalette = lazy(() =>
   import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })),
 );
+const LazyProjectDocsDrawer = lazy(() => import('./components/ProjectDocsDrawer'));
 
 const INITIAL_BEZIER: CubicBezierSegment = {
   p0: { x: 74, y: 365 },
@@ -138,6 +140,7 @@ export function App() {
   const [variantMatrixOpen, setVariantMatrixOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
   const [studioNotice, setStudioNotice] = useState<string | null>(null);
 
   const [collabTelemetry, setCollabTelemetry] = useState<CollabSyncTelemetry>({
@@ -360,6 +363,7 @@ export function App() {
             setTokenCompilerOpen(false);
             setVariantMatrixOpen(false);
             setExportOpen(false);
+            setDocsOpen(false);
             return;
         }
       }
@@ -550,6 +554,26 @@ export function App() {
           >
             <Cpu size={11} />
             <span>{isVi ? 'Biên dịch' : 'Compile'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="project-docs-launcher"
+            onClick={() => setDocsOpen(true)}
+            title={
+              isVi
+                ? 'Mở Hồ Sơ Kỹ Thuật & Tài Liệu Dự Án (4 tài liệu)'
+                : 'Open Project Documentation & Engineering Dossier (4 docs)'
+            }
+            className="h-7 px-2 rounded-md border font-mono-tech text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            style={{
+              backgroundColor: docsOpen ? 'var(--studio-accent-soft)' : 'var(--studio-surface-2)',
+              borderColor: docsOpen ? 'var(--studio-accent)' : 'var(--studio-border)',
+              color: 'var(--studio-accent)',
+            }}
+          >
+            <BookOpen size={11} />
+            <span>{isVi ? 'Tài liệu' : 'Docs'}</span>
           </button>
 
           <button
@@ -786,6 +810,16 @@ export function App() {
               else if (cmd === 'export-svg') setExportOpen(true);
             }}
             labels={LABELS[locale]}
+          />
+        </Suspense>
+      )}
+
+      {docsOpen && (
+        <Suspense fallback={null}>
+          <LazyProjectDocsDrawer
+            open={docsOpen}
+            onClose={() => setDocsOpen(false)}
+            locale={locale}
           />
         </Suspense>
       )}

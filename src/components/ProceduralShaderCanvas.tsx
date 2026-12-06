@@ -305,6 +305,7 @@ export function ProceduralShaderCanvas({
     const ptrVel = { x: 0, y: 0 };
     let isDocHidden = typeof document !== 'undefined' ? document.hidden : false;
     let isCanvasVisible = true;
+    let isBgPaused = false;
     const reducedMotionQuery =
       typeof window !== 'undefined' && typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -393,7 +394,7 @@ export function ProceduralShaderCanvas({
     };
 
     const drawFrame = (now: number) => {
-      if (!shouldRunRafLoop(isDocHidden, isCanvasVisible, pausedRef.current)) {
+      if (!shouldRunRafLoop(isDocHidden, isCanvasVisible, pausedRef.current || isBgPaused)) {
         rafId = 0;
         return;
       }
@@ -402,7 +403,7 @@ export function ProceduralShaderCanvas({
     };
 
     const syncLoopState = () => {
-      if (shouldRunRafLoop(isDocHidden, isCanvasVisible, pausedRef.current)) {
+      if (shouldRunRafLoop(isDocHidden, isCanvasVisible, pausedRef.current || isBgPaused)) {
         if (!rafId) {
           lastTs = 0;
           fpsTracker.reset();
@@ -426,7 +427,13 @@ export function ProceduralShaderCanvas({
       isDocHidden = document.hidden;
       syncLoopState();
     };
+    const onPauseBgWebgl = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ paused?: boolean }>).detail;
+      isBgPaused = Boolean(detail?.paused);
+      syncLoopState();
+    };
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('tvt:pause-bg-webgl', onPauseBgWebgl);
 
     const intersectionObserver =
       typeof IntersectionObserver !== 'undefined'
@@ -448,6 +455,7 @@ export function ProceduralShaderCanvas({
       syncLoopRef.current = null;
       window.cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('tvt:pause-bg-webgl', onPauseBgWebgl);
       intersectionObserver?.disconnect();
       reducedMotionQuery?.removeEventListener?.('change', onReducedMotionChange);
       if (gl && bundle) {

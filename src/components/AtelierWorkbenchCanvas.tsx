@@ -1,19 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
+  Award,
   Box,
+  Brush,
   Compass,
   Grid3X3,
   Layers,
   Magnet,
   Moon,
   Pause,
+  PenTool,
   Play,
+  RefreshCw,
   RotateCcw,
   ScanEye,
   SlidersHorizontal,
   Sun,
+  SunMedium,
 } from 'lucide-react';
 import { AtelierGpuStage, type EyedropperDomRefs } from '../graphics/AtelierGpuStage';
+import { LivingArtistOverlay } from './LivingArtistOverlay';
+import {
+  STUDIO_PHASES,
+  createEmptyStudioFrame,
+  getStudioPhaseMeta,
+  type StudioFrameSnapshot,
+  type StudioPhaseId,
+} from '../engines/studioActivityDirector';
 import {
   cubicBezierArcLength,
   evaluateBooleanRectOp,
@@ -123,6 +136,32 @@ export function AtelierWorkbenchCanvas({
   const [explodePercent, setExplodePercent] = useState(82);
   const [pointerNorm, setPointerNorm] = useState({ x: 0.62, y: 0.44 });
   const [draggingHandle, setDraggingHandle] = useState<null | 'p0' | 'p1' | 'p2' | 'p3' | 'wipe' | 'pan' | 'orbit'>(null);
+  const [studioPhase, setStudioPhase] = useState<StudioPhaseId>('sketch-pass');
+  const [autoCycle, setAutoCycle] = useState<boolean>(true);
+  const [gpuTier, setGpuTier] = useState<'high-gpu' | 'balanced-swiftshader'>('high-gpu');
+
+  const livingFrameRef = useRef<StudioFrameSnapshot>(createEmptyStudioFrame());
+  const rigTelemetryRef = useRef<HTMLSpanElement>(null);
+  const activePhaseMeta = useMemo(() => getStudioPhaseMeta(studioPhase), [studioPhase]);
+
+  const handleGpuBackendReady = useCallback(
+    (tier: 'high-gpu' | 'balanced-swiftshader') => {
+      setGpuTier(tier);
+    },
+    [],
+  );
+
+  const handleSelectStudioPhase = useCallback(
+    (nextPhase: StudioPhaseId) => {
+      setStudioPhase(nextPhase);
+      onChangeWipeX(getStudioPhaseMeta(nextPhase).recommendedWipeX);
+    },
+    [onChangeWipeX],
+  );
+
+  const handleAutoAdvancePhase = useCallback((nextPhase: StudioPhaseId) => {
+    setStudioPhase(nextPhase);
+  }, []);
 
   const dragOriginRef = useRef({ x: 0, y: 0, vpX: 0, vpY: 0, pitch: 34, yaw: -22 });
   const viewportRef = useRef(viewport);
@@ -549,13 +588,111 @@ export function AtelierWorkbenchCanvas({
         </div>
       </div>
 
+      {/* Wave 18 Living Atelier Session Bar (4 Interactive Choreography Phases + Color Harmony + Auto-Cycle) */}
+      <div
+        data-testid="living-atelier-session-bar"
+        className="min-h-9 shrink-0 px-2 py-1 border-b flex flex-wrap xl:flex-nowrap items-center justify-between gap-1.5 select-none z-20 max-w-full overflow-x-clip"
+        style={{
+          backgroundColor: 'var(--studio-surface-2)',
+          borderColor: 'var(--studio-border)',
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-1 min-w-0">
+          <div
+            className="hidden sm:inline-flex items-center gap-1.5 pr-2 mr-0.5 border-r font-mono-tech text-[9.5px] font-bold uppercase tracking-wider whitespace-nowrap"
+            style={{ borderColor: 'var(--studio-border)', color: 'var(--studio-text-secondary)' }}
+          >
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{
+                backgroundColor: activePhaseMeta.accentHex,
+                boxShadow: `0 0 8px ${activePhaseMeta.accentHex}`,
+              }}
+            />
+            <span>{isVi ? 'Xưởng Sống' : 'Living Atelier'}</span>
+          </div>
+
+          {STUDIO_PHASES.map((p) => {
+            const active = studioPhase === p.id;
+            const PhaseIcon =
+              p.id === 'sketch-pass'
+                ? PenTool
+                : p.id === 'shader-paint'
+                  ? Brush
+                  : p.id === 'light-sculpt'
+                    ? SunMedium
+                    : Award;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                data-testid={`studio-phase-${p.id}`}
+                aria-pressed={active}
+                onClick={() => handleSelectStudioPhase(p.id)}
+                className="h-6 px-2 rounded-md border font-mono-tech text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                style={{
+                  backgroundColor: active ? p.accentHex : 'var(--studio-surface)',
+                  borderColor: active ? p.accentHex : 'var(--studio-border)',
+                  color: active ? '#FFFFFF' : 'var(--studio-text-secondary)',
+                }}
+              >
+                <PhaseIcon size={10.5} />
+                <span>{isVi ? p.labelVi : p.labelEn}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Dynamic Phase Color-Harmony Spectrum Swatches */}
+          <div
+            data-testid="living-harmony-swatches"
+            className="hidden lg:flex items-center gap-1 px-1.5 h-6 rounded-md border"
+            style={{ backgroundColor: 'var(--studio-surface)', borderColor: 'var(--studio-border)' }}
+            title={isVi ? 'Quang phổ hòa sắc Studio' : 'Studio Color Harmony Spectrum'}
+          >
+            {activePhaseMeta.harmonySwatches.map((swatch, idx) => (
+              <span
+                key={`${activePhaseMeta.id}-sw-${idx}`}
+                className="w-2.5 h-2.5 rounded-full border border-black/15"
+                style={{ backgroundColor: swatch }}
+              />
+            ))}
+          </div>
+
+          <span
+            ref={rigTelemetryRef}
+            className="hidden xl:inline-flex font-mono-tech text-[9.5px] font-semibold tabular-nums whitespace-nowrap"
+            style={{ color: 'var(--studio-text-muted)' }}
+          >
+            RIG -32° · P 74%
+          </span>
+
+          <button
+            type="button"
+            data-testid="btn-studio-autocycle"
+            aria-pressed={autoCycle}
+            onClick={() => setAutoCycle((prev) => !prev)}
+            className="h-6 px-2 rounded-md border font-mono-tech text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            style={{
+              backgroundColor: autoCycle ? 'var(--studio-accent-soft)' : 'var(--studio-surface)',
+              borderColor: autoCycle ? 'var(--studio-accent)' : 'var(--studio-border)',
+              color: autoCycle ? 'var(--studio-accent)' : 'var(--studio-text-secondary)',
+            }}
+          >
+            <RefreshCw size={10} />
+            <span>{isVi ? 'Tự động' : 'Auto-Cycle'}</span>
+          </button>
+        </div>
+      </div>
+
       {/* Main Full-Bleed WebGL2 Hybrid Stage Viewport (>= 64% x 640px at 1440x900) */}
       <div
         ref={stageRef}
         data-testid="canvas-stage"
         onPointerMove={handleStagePointerMove}
         onPointerDown={handleStagePointerDown}
-        className="flex-1 min-h-[580px] relative overflow-hidden select-none"
+        className="flex-1 min-h-[520px] sm:min-h-[580px] relative overflow-hidden select-none"
         style={{
           cursor: stack3D ? 'grab' : activeTool === 'hand' ? 'grab' : 'default',
         }}
@@ -579,6 +716,25 @@ export function AtelierWorkbenchCanvas({
           paused={shaderPaused}
           fpsPillRef={fpsPillRef}
           eyedropperRefs={eyedropperRefs}
+          livingFrameRef={livingFrameRef}
+          onBackendReady={handleGpuBackendReady}
+        />
+
+        {/* Wave 18 Living Digital Artist Studio Overlay (Animated Avatar, Stylus Halo, Brush Trails & Softbox Rig) */}
+        <LivingArtistOverlay
+          phase={studioPhase}
+          autoCycle={autoCycle}
+          onAutoAdvancePhase={handleAutoAdvancePhase}
+          livingFrameRef={livingFrameRef}
+          artboard={artboard}
+          viewport={viewport}
+          stageSize={stageSize}
+          darkRoom={darkRoom}
+          stack3D={stack3D}
+          paused={shaderPaused}
+          softwareGpu={gpuTier === 'balanced-swiftshader'}
+          locale={locale}
+          rigTelemetryRef={rigTelemetryRef}
         />
 
         {/* Crisp Architectural Pixel Rulers (2D Mode) */}
@@ -642,7 +798,7 @@ export function AtelierWorkbenchCanvas({
         {/* Top-Left Live Mode Status Pill (Rule 7 dynamic state indicator, ZERO) */}
         <div
           data-testid="stage-mode-hud"
-          className="absolute top-7 left-7 z-20 px-2.5 py-1 rounded-lg border font-mono-tech text-[10px] font-semibold flex items-center gap-2 pointer-events-none"
+          className="absolute top-[22px] left-7 z-20 px-2.5 py-0.5 rounded-lg border font-mono-tech text-[10px] font-semibold flex items-center gap-2 pointer-events-none"
           style={{ backgroundColor: hudBg, borderColor: hudBorder, color: hudText }}
         >
           <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0" />
@@ -728,9 +884,9 @@ export function AtelierWorkbenchCanvas({
               transformOrigin: 'top left',
             }}
           >
-            {/* Artboard Header Metadata */}
+            {/* Artboard Header Metadata (Compact Left-Aligned so Top-Right Artist Vignette has 100% Open Sky) */}
             <div
-              className="absolute left-0 right-0 flex items-center justify-between font-mono-tech font-semibold whitespace-nowrap"
+              className="absolute left-0 flex items-center gap-3 font-mono-tech font-semibold whitespace-nowrap"
               style={{ top: -22, fontSize: 11, color: hudMuted }}
             >
               <span>01 · {artboard.name} · WebGL2 Hybrid</span>

@@ -48,6 +48,7 @@ export default defineConfig({
             n.includes('node_modules/lucide-react/') ||
             n.includes('/src/graphics/') ||
             n.includes('/src/components/AtelierWorkbenchCanvas') ||
+            n.includes('/src/components/LivingArtistOverlay') ||
             n.includes('/src/components/StudioSideRails') ||
             n.includes('/src/components/ToolDock')
           ) {

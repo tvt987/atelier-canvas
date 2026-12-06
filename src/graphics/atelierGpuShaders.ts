@@ -366,6 +366,11 @@ uniform vec3 u_color0;
 uniform vec3 u_color1;
 uniform vec3 u_color2;
 uniform vec3 u_color3;
+uniform vec2 u_brushPos;
+uniform float u_brushGlow;
+uniform float u_lightAngle;
+uniform float u_lightBoost;
+uniform float u_gallerySheen;
 uniform sampler2D u_envTex;
 uniform sampler2D u_grainTex;
 uniform sampler2D u_roughTex;
@@ -499,6 +504,36 @@ void main() {
   // Single-Pass Zero-FBO Split-Screen Wipe (step(u_wipeX, v_uv.x))
   float wipeMask = step(u_wipeX, v_uv.x);
   vec3 col = mix(rawBase, shaderCol, wipeMask);
+
+  // Wave 18 Living Studio: Reactive brush caustic ripple + softbox light-angle sculpt + museum sheen
+  float boardAspect = u_boardSize.x / max(1.0, u_boardSize.y);
+  if (u_brushGlow > 0.01) {
+    vec2 brushDelta = (v_uv - u_brushPos) * vec2(boardAspect, 1.0);
+    float bDist = length(brushDelta);
+    float bRipple = (0.5 + 0.5 * sin(bDist * 42.0 - u_time * 5.2)) * exp(-bDist * 6.4);
+    float bCore = exp(-bDist * 11.5);
+    vec3 brushTint = mix(vec3(0.96, 0.72, 0.18), vec3(0.14, 0.84, 0.94), wipeMask);
+    col += brushTint * (bCore * 0.34 + bRipple * 0.22) * u_brushGlow;
+  }
+
+  if (u_lightBoost > 0.01) {
+    vec2 lightDir2 = vec2(sin(u_lightAngle), cos(u_lightAngle));
+    vec2 lightOrigin = vec2(0.5 + sin(u_lightAngle) * 0.42, -0.08);
+    vec2 toFrag = v_uv - lightOrigin;
+    float proj = dot(normalize(toFrag + vec2(0.0001)), normalize(vec2(-sin(u_lightAngle) * 0.85, 1.0)));
+    float cone = pow(clamp(proj, 0.0, 1.0), 4.2) * exp(-length(toFrag) * 0.95);
+    float grazing = clamp(0.5 + 0.5 * dot(v_uv - 0.5, lightDir2), 0.0, 1.0);
+    vec3 softboxCol = mix(vec3(0.96, 0.98, 1.0), vec3(0.56, 0.82, 0.99), u_darkRoom);
+    col = mix(col, col * (0.86 + 0.32 * grazing) + softboxCol * cone * mix(0.18, 0.34, u_darkRoom), u_lightBoost);
+  }
+
+  if (u_gallerySheen > 0.01) {
+    float vignette = 1.0 - smoothstep(0.32, 0.82, length((v_uv - vec2(0.5, 0.48)) * vec2(1.05, 1.18)));
+    float goldRim = 1.0 - smoothstep(1.0, 14.0, abs(sd));
+    vec3 champagneGold = vec3(0.95, 0.78, 0.34);
+    col = mix(col, col * mix(0.88, 1.12, vignette), u_gallerySheen * 0.55);
+    col += champagneGold * goldRim * u_gallerySheen * 0.28;
+  }
 
   // Wireframe CAD X-Ray mode overlay
   if (u_wireframe > 0.5) {

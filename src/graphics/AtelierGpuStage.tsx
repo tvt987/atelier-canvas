@@ -19,6 +19,7 @@ import {
 import { hexToVec3, type ShaderPresetId, type ShaderStudioConfig } from '../engines/shaderStudioEngine';
 import type { BooleanOpType } from '../engines/geometryKernel';
 import { computeApcaLc, hexToOklch, rgb255ToHex } from '../engines/colorScience';
+import type { StudioFrameSnapshot } from '../engines/studioActivityDirector';
 import type { Artboard, Viewport } from '../types/canvas';
 
 export interface EyedropperDomRefs {
@@ -49,11 +50,73 @@ export interface AtelierGpuStageProps {
   paused?: boolean;
   fpsPillRef?: RefObject<HTMLSpanElement | null>;
   eyedropperRefs?: EyedropperDomRefs;
+  livingFrameRef?: RefObject<StudioFrameSnapshot | null>;
   onBackendReady?: (tier: 'high-gpu' | 'balanced-swiftshader', backend: 'webgl2' | 'canvas2d') => void;
 }
 
 const SOFTWARE_GPU_RE =
   /swiftshader|llvmpipe|softpipe|mesa\s+offscreen|microsoft\s+basic\s+render|virtualbox|vmware|swrast/i;
+
+const STRATA_DEFS: ReadonlyArray<{
+  rx: number;
+  ry: number;
+  rw: number;
+  rh: number;
+  zBase: number;
+  fillDay: [number, number, number];
+  fillDark: [number, number, number];
+  accent: [number, number, number];
+  opacity: number;
+}> = [
+  // Stratum 1: Left Bezier Canvas Card (cleanly below hero heading)
+  {
+    rx: -0.23,
+    ry: -0.04,
+    rw: 0.43,
+    rh: 0.46,
+    zBase: 0.16,
+    fillDay: [0.992, 0.995, 1.0],
+    fillDark: [0.088, 0.106, 0.168],
+    accent: [0.31, 0.27, 0.9],
+    opacity: 0.92,
+  },
+  // Stratum 2: Top-Right CSG & OKLCH Header Card
+  {
+    rx: 0.24,
+    ry: 0.34,
+    rw: 0.42,
+    rh: 0.15,
+    zBase: 0.28,
+    fillDay: [0.985, 0.99, 1.0],
+    fillDark: [0.095, 0.125, 0.205],
+    accent: [0.02, 0.71, 0.83],
+    opacity: 0.92,
+  },
+  // Stratum 3: Bottom-Left Auto-Layout Strip
+  {
+    rx: -0.23,
+    ry: -0.36,
+    rw: 0.43,
+    rh: 0.11,
+    zBase: 0.36,
+    fillDay: [0.972, 0.98, 0.998],
+    fillDark: [0.11, 0.135, 0.215],
+    accent: [0.06, 0.73, 0.51],
+    opacity: 0.94,
+  },
+  // Stratum 4: Top-Left Eyebrow Accent Strip (aligned above title, zero collision)
+  {
+    rx: -0.23,
+    ry: 0.38,
+    rw: 0.43,
+    rh: 0.08,
+    zBase: 0.46,
+    fillDay: [0.955, 0.962, 0.996],
+    fillDark: [0.13, 0.155, 0.255],
+    accent: [0.31, 0.27, 0.9],
+    opacity: 0.9,
+  },
+];
 
 function detectGpuTier(gl: WebGL2RenderingContext | null): 'high-gpu' | 'balanced-swiftshader' {
   if (!gl) return 'balanced-swiftshader';
@@ -265,7 +328,7 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
 
     const renderTier = detectGpuTier(gl);
     const isSoftware = renderTier === 'balanced-swiftshader';
-    const maxDpr = isSoftware ? 1.0 : Math.min(window.devicePixelRatio || 1, 2.0);
+    const maxDpr = isSoftware ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.5);
     const minFrameIntervalMs = isSoftware ? 145 : 0;
 
     let disposed = false;
@@ -356,6 +419,11 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
       color1: uLoc(progArtboard, 'u_color1'),
       color2: uLoc(progArtboard, 'u_color2'),
       color3: uLoc(progArtboard, 'u_color3'),
+      brushPos: uLoc(progArtboard, 'u_brushPos'),
+      brushGlow: uLoc(progArtboard, 'u_brushGlow'),
+      lightAngle: uLoc(progArtboard, 'u_lightAngle'),
+      lightBoost: uLoc(progArtboard, 'u_lightBoost'),
+      gallerySheen: uLoc(progArtboard, 'u_gallerySheen'),
       envTex: uLoc(progArtboard, 'u_envTex'),
       grainTex: uLoc(progArtboard, 'u_grainTex'),
       roughTex: uLoc(progArtboard, 'u_roughTex'),
@@ -620,13 +688,20 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
         const c2 = hexToVec3(p.shaderConfig.colors[2]);
         const c3 = hexToVec3(p.shaderConfig.colors[3]);
 
+        const live = p.livingFrameRef?.current;
+        const brushX = live ? live.stylusX : p.pointerNorm.x;
+        const brushY = live ? live.stylusY : p.pointerNorm.y;
+        const ptrBlend = live && live.shaderBrushGlow > 0.25 ? 0.7 : 0.0;
+        const effPtrX = p.pointerNorm.x * (1 - ptrBlend) + brushX * ptrBlend;
+        const effPtrY = p.pointerNorm.y * (1 - ptrBlend) + brushY * ptrBlend;
+
         gl.useProgram(progArtboard);
         gl.uniformMatrix4fv(locArt.mvp, false, mvpMat);
         gl.uniform1f(locArt.waveAmp, isIso ? 0.012 * exp : 0.0);
         gl.uniform1f(locArt.time, simTime);
         gl.uniform2f(locArt.resolution, w, h);
         gl.uniform2f(locArt.boardSize, boardW, boardH);
-        gl.uniform2f(locArt.pointer, p.pointerNorm.x, 1.0 - p.pointerNorm.y);
+        gl.uniform2f(locArt.pointer, effPtrX, 1.0 - effPtrY);
         gl.uniform1f(locArt.wipeX, p.wipeX);
         gl.uniform1f(locArt.preset, presetToIndex(p.shaderConfig.preset));
         gl.uniform1f(locArt.warp, p.shaderConfig.warp);
@@ -640,6 +715,11 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
         gl.uniform3f(locArt.color1, c1[0], c1[1], c1[2]);
         gl.uniform3f(locArt.color2, c2[0], c2[1], c2[2]);
         gl.uniform3f(locArt.color3, c3[0], c3[1], c3[2]);
+        gl.uniform2f(locArt.brushPos, brushX, brushY);
+        gl.uniform1f(locArt.brushGlow, live ? live.shaderBrushGlow : 0.0);
+        gl.uniform1f(locArt.lightAngle, live ? (live.lightAngleDeg * Math.PI) / 180 : -0.55);
+        gl.uniform1f(locArt.lightBoost, live ? live.shaderLightBoost : 0.0);
+        gl.uniform1f(locArt.gallerySheen, live ? live.shaderGallerySheen : 0.0);
         gl.uniform1i(locArt.envTex, 0);
         gl.uniform1i(locArt.grainTex, 1);
         gl.uniform1i(locArt.roughTex, 2);
@@ -650,69 +730,8 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
         frameDrawCalls += 1;
         frameTriangles += meshArtboard.triangleCount;
 
-        const strataDefs: Array<{
-          rx: number;
-          ry: number;
-          rw: number;
-          rh: number;
-          zBase: number;
-          fillDay: [number, number, number];
-          fillDark: [number, number, number];
-          accent: [number, number, number];
-          opacity: number;
-        }> = [
-          // Stratum 1: Left Bezier Canvas Card (cleanly below hero heading)
-          {
-            rx: -0.23,
-            ry: -0.04,
-            rw: 0.43,
-            rh: 0.46,
-            zBase: 0.16,
-            fillDay: [0.992, 0.995, 1.0],
-            fillDark: [0.088, 0.106, 0.168],
-            accent: [0.31, 0.27, 0.9],
-            opacity: 0.92,
-          },
-          // Stratum 2: Top-Right CSG & OKLCH Header Card
-          {
-            rx: 0.24,
-            ry: 0.34,
-            rw: 0.42,
-            rh: 0.15,
-            zBase: 0.28,
-            fillDay: [0.985, 0.99, 1.0],
-            fillDark: [0.095, 0.125, 0.205],
-            accent: [0.02, 0.71, 0.83],
-            opacity: 0.92,
-          },
-          // Stratum 3: Bottom-Left Auto-Layout Strip
-          {
-            rx: -0.23,
-            ry: -0.36,
-            rw: 0.43,
-            rh: 0.11,
-            zBase: 0.36,
-            fillDay: [0.972, 0.98, 0.998],
-            fillDark: [0.11, 0.135, 0.215],
-            accent: [0.06, 0.73, 0.51],
-            opacity: 0.94,
-          },
-          // Stratum 4: Top-Left Eyebrow Accent Strip (aligned above title, zero collision)
-          {
-            rx: -0.23,
-            ry: 0.38,
-            rw: 0.43,
-            rh: 0.08,
-            zBase: 0.46,
-            fillDay: [0.955, 0.962, 0.996],
-            fillDark: [0.13, 0.155, 0.255],
-            accent: [0.31, 0.27, 0.9],
-            opacity: 0.9,
-          },
-        ];
-
-        for (let i = 0; i < strataDefs.length; i += 1) {
-          const st = strataDefs[i];
+        for (let i = 0; i < STRATA_DEFS.length; i += 1) {
+          const st = STRATA_DEFS[i];
           const zLift = st.zBase * exp + 0.015 * (i + 1);
 
           composePlaneMvp(st.rx, st.ry - 0.018 - zLift * 0.08, st.rw * 1.04, st.rh * 1.08, Math.max(0.005, zLift - 0.04));
@@ -798,8 +817,18 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
     ro.observe(canvas);
     syncCanvasBackingSize();
 
+    let isCanvasIntersecting = true;
+    let isBgPaused = false;
+
+    const canRunLoop = () =>
+      !disposed &&
+      !document.hidden &&
+      isCanvasIntersecting &&
+      !isBgPaused &&
+      !propsRef.current.paused;
+
     const scheduleNext = () => {
-      if (disposed || document.hidden || propsRef.current.paused) return;
+      if (!canRunLoop()) return;
       if (minFrameIntervalMs > 0) {
         timerId = window.setTimeout(() => {
           rafId = window.requestAnimationFrame(loop);
@@ -815,18 +844,49 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
       scheduleNext();
     };
 
-    const onVisibility = () => {
+    const syncLoop = () => {
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(timerId);
-      if (!document.hidden && !propsRef.current.paused) {
+      rafId = 0;
+      timerId = 0;
+      if (canRunLoop()) {
         lastFrameTs = 0;
         scheduleNext();
+      } else {
+        renderOnce(performance.now(), false);
       }
     };
 
+    const onVisibility = () => {
+      syncLoop();
+    };
+
+    const onPauseBgWebgl = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ paused?: boolean }>).detail;
+      isBgPaused = Boolean(detail?.paused);
+      syncLoop();
+    };
+
+    const io =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              isCanvasIntersecting = entries[0]?.isIntersecting ?? true;
+              syncLoop();
+            },
+            { threshold: 0.05 },
+          )
+        : null;
+    io?.observe(canvas);
+
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('tvt:pause-bg-webgl', onPauseBgWebgl);
     immediatePaintRef.current = () => {
       renderOnce(performance.now(), false);
+      if (canRunLoop() && !rafId && !timerId) {
+        lastFrameTs = 0;
+        scheduleNext();
+      }
     };
     renderOnce(performance.now(), false);
     scheduleNext();
@@ -837,6 +897,8 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(timerId);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('tvt:pause-bg-webgl', onPauseBgWebgl);
+      io?.disconnect();
       ro.disconnect();
       if (window.__TVT_STAGE_METRICS__) {
         window.__TVT_STAGE_METRICS__ = {
