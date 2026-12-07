@@ -89,6 +89,22 @@ export interface AtelierWorkbenchCanvasProps {
   onPhaseTransitionAudio?: (phase: StudioPhaseId) => void;
 }
 
+export interface Atelier25DOrbitAngles {
+  readonly yawDeg: number;
+  readonly pitchDeg: number;
+}
+
+/**
+ * Wave 22 Wide 2.5D Z-Stack Orbit Bounds:
+ * Expands isometric strata inspection tilt while preventing gimbal flip-over.
+ */
+export function clampAtelier25DOrbit(yawDeg: number, pitchDeg: number): Atelier25DOrbitAngles {
+  return {
+    yawDeg: Math.max(-78, Math.min(78, Math.round(yawDeg))) || 0,
+    pitchDeg: Math.max(4, Math.min(72, Math.round(pitchDeg))) || 0,
+  };
+}
+
 const RULER_SIZE = 20;
 
 const BOOLEAN_OPS: Array<{ id: BooleanOpType; en: string; vi: string }> = [
@@ -183,6 +199,11 @@ export function AtelierWorkbenchCanvas({
   );
 
   const dragOriginRef = useRef({ x: 0, y: 0, vpX: 0, vpY: 0, pitch: 34, yaw: -22 });
+  const activeTouchesRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{ startDist: number; startViewport: Viewport }>({
+    startDist: 0,
+    startViewport: viewport,
+  });
   const viewportRef = useRef(viewport);
   viewportRef.current = viewport;
 
@@ -288,8 +309,12 @@ export function AtelierWorkbenchCanvas({
       if (draggingHandle === 'orbit') {
         const dx = e.clientX - dragOriginRef.current.x;
         const dy = e.clientY - dragOriginRef.current.y;
-        setYaw3D(Math.max(-52, Math.min(52, Math.round(dragOriginRef.current.yaw + dx * 0.25))));
-        setPitch3D(Math.max(8, Math.min(62, Math.round(dragOriginRef.current.pitch - dy * 0.22))));
+        const clamped = clampAtelier25DOrbit(
+          dragOriginRef.current.yaw + dx * 0.28,
+          dragOriginRef.current.pitch - dy * 0.24,
+        );
+        setYaw3D(clamped.yawDeg);
+        setPitch3D(clamped.pitchDeg);
         return;
       }
       // Bezier control point drag clamped inside left vector half
@@ -319,6 +344,31 @@ export function AtelierWorkbenchCanvas({
   ]);
 
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch' && activeTouchesRef.current.has(e.pointerId)) {
+      activeTouchesRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouchesRef.current.size === 2) {
+        const el = stageRef.current;
+        if (el) {
+          const pts = Array.from(activeTouchesRef.current.values());
+          const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+          const rect = el.getBoundingClientRect();
+          const mid = {
+            x: (pts[0].x + pts[1].x) * 0.5 - rect.left,
+            y: (pts[0].y + pts[1].y) * 0.5 - rect.top,
+          };
+          const factor = dist / Math.max(10, pinchRef.current.startDist);
+          onViewportChange(
+            zoomAtPoint(
+              pinchRef.current.startViewport,
+              clampZoom(pinchRef.current.startViewport.zoom * factor),
+              mid,
+            ),
+          );
+        }
+        return;
+      }
+    }
+
     const loc = toArtboardLocal(e.clientX, e.clientY);
     // Direct DOM coordinate readout without triggering React state churn on idle hover
     if (coordRef.current) {
@@ -330,15 +380,51 @@ export function AtelierWorkbenchCanvas({
   };
 
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 && e.button !== 1) return;
+    if (e.pointerType === 'touch') {
+      activeTouchesRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouchesRef.current.size === 2) {
+        const pts = Array.from(activeTouchesRef.current.values());
+        pinchRef.current = {
+          startDist: Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+          startViewport: viewportRef.current,
+        };
+        setDraggingHandle(null);
+        return;
+      }
+    }
+
+    const isPanButton = e.button === 2 || e.button === 1 || (e.button === 0 && e.shiftKey);
+    if (isPanButton || (!stack3D && activeTool === 'hand' && e.button === 0)) {
+      dragOriginRef.current = { x: e.clientX, y: e.clientY, vpX: viewport.x, vpY: viewport.y, pitch: pitch3D, yaw: yaw3D };
+      setDraggingHandle('pan');
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic pointer fallback
+      }
+      return;
+    }
+
+    if (e.button !== 0) return;
     if (stack3D) {
       dragOriginRef.current = { x: e.clientX, y: e.clientY, vpX: viewport.x, vpY: viewport.y, pitch: pitch3D, yaw: yaw3D };
       setDraggingHandle('orbit');
-      return;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic pointer fallback
+      }
     }
-    if (activeTool === 'hand' || e.button === 1) {
-      dragOriginRef.current = { x: e.clientX, y: e.clientY, vpX: viewport.x, vpY: viewport.y, pitch: pitch3D, yaw: yaw3D };
-      setDraggingHandle('pan');
+  };
+
+  const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    activeTouchesRef.current.delete(e.pointerId);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Already released
+      }
     }
   };
 
@@ -747,9 +833,17 @@ export function AtelierWorkbenchCanvas({
         data-testid="canvas-stage"
         onPointerMove={handleStagePointerMove}
         onPointerDown={handleStagePointerDown}
-        className="flex-1 min-h-[520px] sm:min-h-[580px] relative overflow-hidden select-none"
+        onPointerUp={handleStagePointerUp}
+        onPointerCancel={handleStagePointerUp}
+        onContextMenu={(e) => e.preventDefault()}
+        className="flex-1 min-h-[520px] sm:min-h-[580px] relative overflow-hidden touch-none select-none"
         style={{
-          cursor: stack3D ? 'grab' : activeTool === 'hand' ? 'grab' : 'default',
+          cursor:
+            draggingHandle === 'pan' || draggingHandle === 'orbit'
+              ? 'grabbing'
+              : stack3D || activeTool === 'hand'
+                ? 'grab'
+                : 'default',
         }}
       >
         {/* ONE Persistent Full-Bleed WebGL2 GPU Canvas (NEVER unmounted across modes!) */}
@@ -1197,7 +1291,7 @@ export function AtelierWorkbenchCanvas({
           <span ref={coordRef} className="min-w-[76px] tabular-nums">X:430 Y:280</span>
           <span style={{ color: hudMuted }}>|</span>
           <span className="hidden md:inline" style={{ color: hudMuted }}>
-            {isVi ? 'Ctrl+Cuộn: Thu phóng · Kéo thanh Wipe' : 'Ctrl+Scroll: Zoom · Drag Wipe & Bezier'}
+            {isVi ? 'Chuột phải: Di chuyển · Ctrl+Cuộn: Thu phóng · Kéo Wipe' : 'Right-Drag: Pan · Ctrl+Scroll: Zoom · Drag Wipe'}
           </span>
           <span className="hidden md:inline" style={{ color: hudMuted }}>|</span>
           <span data-testid="stage-collab-badge" className="text-emerald-600 dark:text-emerald-400 font-semibold">

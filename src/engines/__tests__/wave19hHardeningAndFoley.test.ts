@@ -11,6 +11,7 @@ import {
   type GainNodeLike,
   type OscillatorNodeLike,
 } from '../atelierAudioFoley';
+import { clampAtelier25DOrbit } from '../../components/AtelierWorkbenchCanvas';
 
 const ROOT_DIR = resolve(process.cwd());
 const SRC_DIR = join(ROOT_DIR, 'src');
@@ -438,5 +439,17 @@ describe('Wave 19H Opt-In Procedural Web Audio Creative Atelier Foley Engine', (
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('clamps Wave 22 expanded 2.5D orbit angles and wires right-drag pan, pinch-zoom & touch-none', () => {
+    expect(clampAtelier25DOrbit(120, 95)).toEqual({ yawDeg: 78, pitchDeg: 72 });
+    expect(clampAtelier25DOrbit(-120, -10)).toEqual({ yawDeg: -78, pitchDeg: 4 });
+    expect(clampAtelier25DOrbit(32, 40)).toEqual({ yawDeg: 32, pitchDeg: 40 });
+
+    const wbSrc = readFileSync(join(SRC_DIR, 'components', 'AtelierWorkbenchCanvas.tsx'), 'utf8');
+    expect(wbSrc).toContain('touch-none');
+    expect(wbSrc).toContain('setPointerCapture');
+    expect(wbSrc).toContain('onContextMenu');
+    expect(wbSrc).toContain('activeTouchesRef');
   });
 });
