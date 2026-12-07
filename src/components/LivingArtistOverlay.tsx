@@ -1188,7 +1188,7 @@ export function LivingArtistOverlay({
       if (canRun()) {
         lastTs = 0;
         scheduleNext();
-      } else {
+      } else if (!disposed && !document.hidden && !isBgPaused && isVisible) {
         renderFrame(performance.now(), false);
       }
     };

@@ -1539,9 +1539,6 @@ export function CanvasStage({
           opacity: node.opacity * (sandboxSpec ? sandboxSpec.opacityMultiplier : 1),
           background: node.type === 'text' ? 'transparent' : style.cssBackground,
           border: resolved3DBorder,
-          backdropFilter: !is3D && node.blur > 0 ? `blur(${node.blur}px)` : undefined,
-          WebkitBackdropFilter:
-            !is3D && node.blur > 0 ? `blur(${node.blur}px)` : undefined,
           boxShadow: resolvedBoxShadow,
           filter: sandboxSpec && sandboxSpec.filter !== 'none' ? sandboxSpec.filter : undefined,
           mixBlendMode: is3D ? undefined : node.blendMode,

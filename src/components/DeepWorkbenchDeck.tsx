@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { startTransition, useDeferredValue, useMemo, useState } from 'react';
 import {
   Check,
   Code2,
@@ -84,6 +84,14 @@ export function DeepWorkbenchDeck({
   const [affineRotDeg, setAffineRotDeg] = useState(30);
   const [tokenTarget, setTokenTarget] = useState<CompileTargetId>('tailwind-v4');
 
+  // Defer heavy gamut clipping, Bezier split integration, and multi-platform token compilation (<16ms INP)
+  const deferredOklchL = useDeferredValue(oklchL);
+  const deferredOklchC = useDeferredValue(oklchC);
+  const deferredOklchH = useDeferredValue(oklchH);
+  const deferredAffineRot = useDeferredValue(affineRotDeg);
+  const deferredBezierSeg = useDeferredValue(bezierSeg);
+  const deferredTokens = useDeferredValue(tokens);
+
   const raceResult = useMemo(
     () =>
       simulateOptimisticConcurrencyRace(
@@ -107,8 +115,8 @@ export function DeepWorkbenchDeck({
   }, []);
 
   const oklchMapped = useMemo(
-    () => oklchToSrgbGamutClipped(oklchL, oklchC, oklchH),
-    [oklchL, oklchC, oklchH],
+    () => oklchToSrgbGamutClipped(deferredOklchL, deferredOklchC, deferredOklchH),
+    [deferredOklchL, deferredOklchC, deferredOklchH],
   );
   const contrastLight = useMemo(
     () => evaluatePerceptualContrast(oklchMapped.hex, '#F4F6FA'),
@@ -120,12 +128,12 @@ export function DeepWorkbenchDeck({
   );
 
   const bezierCheck = useMemo(() => {
-    const total = cubicBezierArcLength(bezierSeg, 16, 1.0);
-    const split = splitCubicBezier(bezierSeg, 0.5);
+    const total = cubicBezierArcLength(deferredBezierSeg, 16, 1.0);
+    const split = splitCubicBezier(deferredBezierSeg, 0.5);
     const l1 = cubicBezierArcLength(split.left, 16, 1.0);
     const l2 = cubicBezierArcLength(split.right, 16, 1.0);
-    const mid = evaluateCubicBezier(bezierSeg, 0.5);
-    const m1 = buildAffineMatrix(100, 40, affineRotDeg, 1.25, 1.25);
+    const mid = evaluateCubicBezier(deferredBezierSeg, 0.5);
+    const m1 = buildAffineMatrix(100, 40, deferredAffineRot, 1.25, 1.25);
     const m2 = buildAffineMatrix(12, -8, -15, 1.0, 1.0);
     const comp = composeAffine(m1, m2);
     const inv = invertAffine(comp);
@@ -136,7 +144,7 @@ export function DeepWorkbenchDeck({
       comp,
       invertible: inv !== null,
     };
-  }, [bezierSeg, affineRotDeg]);
+  }, [deferredBezierSeg, deferredAffineRot]);
 
   const booleanTable = useMemo(
     () =>
@@ -151,7 +159,10 @@ export function DeepWorkbenchDeck({
     [booleanRectA, booleanRectB],
   );
 
-  const compiledTokens = useMemo(() => compileAllDesignTokenTargets(tokens), [tokens]);
+  const compiledTokens = useMemo(
+    () => compileAllDesignTokenTargets(deferredTokens),
+    [deferredTokens],
+  );
   const activeTokenArtifact = compiledTokens[tokenTarget];
 
   return (
@@ -244,7 +255,7 @@ export function DeepWorkbenchDeck({
               <button
                 type="button"
                 data-testid="btn-run-6writer-race"
-                onClick={() => setRaceRun((n) => n + 1)}
+                onClick={() => startTransition(() => setRaceRun((n) => n + 1))}
                 className="h-7 px-2.5 rounded-lg bg-indigo-600 text-white font-mono-tech text-[10px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <Play size={10} />
@@ -541,7 +552,7 @@ export function DeepWorkbenchDeck({
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setTokenTarget(id)}
+                    onClick={() => startTransition(() => setTokenTarget(id))}
                     className="h-6 px-2 rounded border font-mono-tech text-[9.5px] font-semibold cursor-pointer"
                     style={{
                       backgroundColor: tokenTarget === id ? 'var(--studio-accent)' : 'var(--studio-surface-2)',

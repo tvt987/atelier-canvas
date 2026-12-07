@@ -16,7 +16,7 @@ import {
   type TessellatedMeshData,
   type TvtStageMetrics,
 } from './atelierGpuShaders';
-import { hexToVec3, type ShaderPresetId, type ShaderStudioConfig } from '../engines/shaderStudioEngine';
+import { hexToVec3, type ShaderPresetId, type ShaderStudioConfig } from '../engines/shaderConfig';
 import type { BooleanOpType } from '../engines/geometryKernel';
 import { computeApcaLc, hexToOklch, rgb255ToHex } from '../engines/colorScience';
 import type { StudioFrameSnapshot } from '../engines/studioActivityDirector';
@@ -484,6 +484,8 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
     let emaCpuMs = isSoftware ? 2.4 : 1.2;
     let rollingFps = 60;
     let smoothStack3D = propsRef.current.stack3D ? 1 : 0;
+    let isCanvasIntersecting = true;
+    let isBgPaused = false;
 
     const updateDirectHudRefs = (now: number, cpuMs: number) => {
       const p = propsRef.current;
@@ -491,7 +493,8 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
       const tierTag = isSoftware ? 'SW' : 'GPU';
 
       if (p.fpsPillRef?.current) {
-        const label = p.paused
+        const isPausedNow = p.paused || isBgPaused || document.hidden || !isCanvasIntersecting;
+        const label = isPausedNow
           ? `PAUSED · 0.0ms | ${tierTag}`
           : `${clampedFps} FPS · ${cpuMs.toFixed(1)}ms | ${tierTag}`;
         if (p.fpsPillRef.current.textContent !== label) {
@@ -812,13 +815,12 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
 
     const ro = new ResizeObserver(() => {
       syncCanvasBackingSize();
-      renderOnce(performance.now(), false);
+      if (!document.hidden && !isBgPaused && isCanvasIntersecting) {
+        renderOnce(performance.now(), false);
+      }
     });
     ro.observe(canvas);
     syncCanvasBackingSize();
-
-    let isCanvasIntersecting = true;
-    let isBgPaused = false;
 
     const canRunLoop = () =>
       !disposed &&
@@ -831,7 +833,10 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
       if (!canRunLoop()) return;
       if (minFrameIntervalMs > 0) {
         timerId = window.setTimeout(() => {
-          rafId = window.requestAnimationFrame(loop);
+          timerId = 0;
+          if (canRunLoop()) {
+            rafId = window.requestAnimationFrame(loop);
+          }
         }, minFrameIntervalMs);
       } else {
         rafId = window.requestAnimationFrame(loop);
@@ -839,7 +844,8 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
     };
 
     const loop = (now: number) => {
-      if (disposed) return;
+      rafId = 0;
+      if (!canRunLoop()) return;
       renderOnce(now, true);
       scheduleNext();
     };
@@ -852,8 +858,13 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
       if (canRunLoop()) {
         lastFrameTs = 0;
         scheduleNext();
-      } else {
-        renderOnce(performance.now(), false);
+      } else if (!disposed) {
+        // Strict 0% GPU when hidden, off-screen, or Docs drawer opens via tvt:pause-bg-webgl
+        if (!document.hidden && !isBgPaused && isCanvasIntersecting) {
+          renderOnce(performance.now(), false);
+        } else {
+          updateDirectHudRefs(performance.now(), 0);
+        }
       }
     };
 
@@ -882,6 +893,7 @@ export function AtelierGpuStage(props: AtelierGpuStageProps) {
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('tvt:pause-bg-webgl', onPauseBgWebgl);
     immediatePaintRef.current = () => {
+      if (disposed || document.hidden || isBgPaused) return;
       renderOnce(performance.now(), false);
       if (canRunLoop() && !rafId && !timerId) {
         lastFrameTs = 0;

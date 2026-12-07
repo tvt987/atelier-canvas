@@ -416,7 +416,10 @@ export function ProceduralShaderCanvas({
         }
         lastTs = 0;
         fpsTracker.reset();
-        paintFrame(performance.now(), false);
+        // Zero GPU draw calls when tab is hidden, off-screen, or Docs drawer dispatched tvt:pause-bg-webgl
+        if (!isDocHidden && !isBgPaused && isCanvasVisible) {
+          paintFrame(performance.now(), false);
+        }
         setFpsPill(formatFpsTelemetry(0, 0, true));
       }
     };

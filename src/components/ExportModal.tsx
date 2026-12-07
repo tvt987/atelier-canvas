@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { startTransition, useDeferredValue, useMemo, useState } from 'react';
 import {
   Check,
   Code2,
@@ -10,7 +10,7 @@ import {
   Globe,
   X,
 } from 'lucide-react';
-import type { DocumentState } from '../types/canvas';
+import type { DocumentState, Locale } from '../types/canvas';
 import {
   downloadDataUrl,
   downloadTextFile,
@@ -19,29 +19,46 @@ import {
   svgToPngDataUrl,
 } from '../engines/exporter';
 import { generateReactTailwind, generateTokensJson } from '../engines/codegen';
-import type { StudioLabels } from '../i18n/labels';
+import { LABELS, type StudioLabels } from '../i18n/labels';
 
 interface ExportModalProps {
   open: boolean;
   onClose: () => void;
   doc: DocumentState;
-  labels: StudioLabels;
+  labels?: StudioLabels;
+  locale?: Locale;
+  onExportSuccess?: () => void;
 }
 
-export function ExportModal({ open, onClose, doc, labels }: ExportModalProps) {
+export function ExportModal({
+  open,
+  onClose,
+  doc,
+  labels,
+  locale = 'en',
+  onExportSuccess,
+}: ExportModalProps) {
+  const resolvedLabels = labels ?? LABELS[locale];
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busyPng, setBusyPng] = useState(false);
   const [pngScale, setPngScale] = useState<2 | 3>(2);
+  const deferredDoc = useDeferredValue(doc);
 
-  const svgMarkup = useMemo(() => (open ? exportArtboardToSvg(doc) : ''), [open, doc]);
-  const htmlMarkup = useMemo(
-    () => (open ? exportArtboardToStandaloneHtml(doc) : ''),
-    [open, doc],
+  const svgMarkup = useMemo(
+    () => (open ? exportArtboardToSvg(deferredDoc) : ''),
+    [open, deferredDoc],
   );
-  const reactCode = useMemo(() => (open ? generateReactTailwind(doc) : ''), [open, doc]);
+  const htmlMarkup = useMemo(
+    () => (open ? exportArtboardToStandaloneHtml(deferredDoc) : ''),
+    [open, deferredDoc],
+  );
+  const reactCode = useMemo(
+    () => (open ? generateReactTailwind(deferredDoc) : ''),
+    [open, deferredDoc],
+  );
   const tokensJson = useMemo(
-    () => (open ? generateTokensJson(doc.tokens) : ''),
-    [open, doc.tokens],
+    () => (open ? generateTokensJson(deferredDoc.tokens) : ''),
+    [open, deferredDoc.tokens],
   );
 
   const svgDataUri = useMemo(() => {
@@ -58,6 +75,7 @@ export function ExportModal({ open, onClose, doc, labels }: ExportModalProps) {
 
   const flash = (msg: string) => {
     setStatusMsg(msg);
+    onExportSuccess?.();
     setTimeout(() => setStatusMsg(null), 2200);
   };
 
@@ -137,7 +155,7 @@ export function ExportModal({ open, onClose, doc, labels }: ExportModalProps) {
           style={{ borderColor: 'var(--studio-border)' }}
         >
           <div className="flex items-center gap-2.5">
-            <span className="font-display font-bold text-sm">{labels.exportStudioTitle}</span>
+            <span className="font-display font-bold text-sm">{resolvedLabels.exportStudioTitle}</span>
             <span
               className="font-mono-tech text-[10px] px-2 py-0.5 rounded"
               style={{
@@ -257,7 +275,7 @@ export function ExportModal({ open, onClose, doc, labels }: ExportModalProps) {
                       key={sc}
                       type="button"
                       data-testid={`png-scale-${sc}x`}
-                      onClick={() => setPngScale(sc)}
+                      onClick={() => startTransition(() => setPngScale(sc))}
                       className="px-1.5 py-0.5 rounded font-mono-tech text-[10px] font-semibold cursor-pointer"
                       style={{
                         backgroundColor:

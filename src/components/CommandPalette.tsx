@@ -10,13 +10,15 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { filterCommands, type CommandItem } from '../engines/commands';
-import type { StudioLabels } from '../i18n/labels';
+import { LABELS, type StudioLabels } from '../i18n/labels';
+import type { Locale } from '../types/canvas';
 
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
   onExecute: (commandId: string) => void;
-  labels: StudioLabels;
+  labels?: StudioLabels;
+  locale?: Locale;
 }
 
 function CategoryIcon({ category }: { category: CommandItem['category'] }) {
@@ -42,7 +44,9 @@ export function CommandPalette({
   onClose,
   onExecute,
   labels,
+  locale = 'en',
 }: CommandPaletteProps) {
+  const resolvedLabels = labels ?? LABELS[locale];
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -108,7 +112,7 @@ export function CommandPalette({
                 runItem(results[activeIndex]);
               }
             }}
-            placeholder={labels.commandPlaceholder}
+            placeholder={resolvedLabels.commandPlaceholder}
             className="flex-1 bg-transparent text-sm outline-none"
             style={{ color: 'var(--studio-text)' }}
           />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   Award,
   Box,
@@ -17,6 +17,8 @@ import {
   SlidersHorizontal,
   Sun,
   SunMedium,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { AtelierGpuStage, type EyedropperDomRefs } from '../graphics/AtelierGpuStage';
 import { LivingArtistOverlay } from './LivingArtistOverlay';
@@ -41,7 +43,7 @@ import {
   type ShaderPaletteId,
   type ShaderPresetId,
   type ShaderStudioConfig,
-} from '../engines/shaderStudioEngine';
+} from '../engines/shaderConfig';
 import { clampZoom, getRulerTicks, zoomAtPoint } from '../engines/viewport';
 import type { Artboard, CollaboratorCursor, Locale, ToolType, Viewport } from '../types/canvas';
 
@@ -81,6 +83,10 @@ export interface AtelierWorkbenchCanvasProps {
   crdtLamport: number;
   locale: Locale;
   fpsPillRef: RefObject<HTMLSpanElement | null>;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  onAudioDetent?: (pitchRatio?: number) => void;
+  onPhaseTransitionAudio?: (phase: StudioPhaseId) => void;
 }
 
 const RULER_SIZE = 20;
@@ -128,6 +134,10 @@ export function AtelierWorkbenchCanvas({
   crdtLamport,
   locale,
   fpsPillRef,
+  soundEnabled,
+  onToggleSound,
+  onAudioDetent,
+  onPhaseTransitionAudio,
 }: AtelierWorkbenchCanvasProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [stageSize, setStageSize] = useState({ width: 928, height: 640 });
@@ -153,15 +163,24 @@ export function AtelierWorkbenchCanvas({
 
   const handleSelectStudioPhase = useCallback(
     (nextPhase: StudioPhaseId) => {
-      setStudioPhase(nextPhase);
-      onChangeWipeX(getStudioPhaseMeta(nextPhase).recommendedWipeX);
+      onPhaseTransitionAudio?.(nextPhase);
+      startTransition(() => {
+        setStudioPhase(nextPhase);
+        onChangeWipeX(getStudioPhaseMeta(nextPhase).recommendedWipeX);
+      });
     },
-    [onChangeWipeX],
+    [onChangeWipeX, onPhaseTransitionAudio],
   );
 
-  const handleAutoAdvancePhase = useCallback((nextPhase: StudioPhaseId) => {
-    setStudioPhase(nextPhase);
-  }, []);
+  const handleAutoAdvancePhase = useCallback(
+    (nextPhase: StudioPhaseId) => {
+      onPhaseTransitionAudio?.(nextPhase);
+      startTransition(() => {
+        setStudioPhase(nextPhase);
+      });
+    },
+    [onPhaseTransitionAudio],
+  );
 
   const dragOriginRef = useRef({ x: 0, y: 0, vpX: 0, vpY: 0, pitch: 34, yaw: -22 });
   const viewportRef = useRef(viewport);
@@ -323,8 +342,9 @@ export function AtelierWorkbenchCanvas({
     }
   };
 
-  const bezierMid = useMemo(() => evaluateCubicBezier(bezierSeg, 0.5), [bezierSeg]);
-  const bezierLen = useMemo(() => cubicBezierArcLength(bezierSeg, 16, 1.0), [bezierSeg]);
+  const deferredBezierSeg = useDeferredValue(bezierSeg);
+  const bezierMid = useMemo(() => evaluateCubicBezier(deferredBezierSeg, 0.5), [deferredBezierSeg]);
+  const bezierLen = useMemo(() => cubicBezierArcLength(deferredBezierSeg, 16, 1.0), [deferredBezierSeg]);
   const boolEval = useMemo(
     () => evaluateBooleanRectOp(booleanRectA, booleanRectB, booleanOp),
     [booleanRectA, booleanRectB, booleanOp],
@@ -662,17 +682,52 @@ export function AtelierWorkbenchCanvas({
 
           <span
             ref={rigTelemetryRef}
-            className="hidden xl:inline-flex font-mono-tech text-[9.5px] font-semibold tabular-nums whitespace-nowrap"
+            className="hidden 2xl:inline-flex font-mono-tech text-[9.5px] font-semibold tabular-nums whitespace-nowrap"
             style={{ color: 'var(--studio-text-muted)' }}
           >
             RIG -32° · P 74%
           </span>
 
+          {/* Opt-In Procedural Web Audio Foley Pill (Muted by default, 0 AudioContext until clicked!) */}
+          <button
+            type="button"
+            data-testid="btn-atelier-sound"
+            aria-pressed={soundEnabled}
+            onClick={onToggleSound}
+            title={
+              isVi
+                ? 'Bật / tắt âm thanh tổng hợp Web Audio Atelier (mặc định tắt)'
+                : 'Toggle procedural Web Audio atelier foley (muted by default)'
+            }
+            className="h-6 px-2 rounded-md border font-mono-tech text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+            style={{
+              backgroundColor: soundEnabled
+                ? 'rgba(16, 185, 129, 0.14)'
+                : 'var(--studio-surface)',
+              borderColor: soundEnabled ? '#059669' : 'var(--studio-border)',
+              color: soundEnabled ? '#059669' : 'var(--studio-text-secondary)',
+            }}
+          >
+            {soundEnabled ? <Volume2 size={10.5} /> : <VolumeX size={10.5} />}
+            <span>
+              {soundEnabled
+                ? isVi
+                  ? 'Âm Thanh: BẬT'
+                  : 'Sound: ON'
+                : isVi
+                  ? 'Âm Thanh: TẮT'
+                  : 'Sound: OFF'}
+            </span>
+          </button>
+
           <button
             type="button"
             data-testid="btn-studio-autocycle"
             aria-pressed={autoCycle}
-            onClick={() => setAutoCycle((prev) => !prev)}
+            onClick={() => {
+              onAudioDetent?.(1.06);
+              startTransition(() => setAutoCycle((prev) => !prev));
+            }}
             className="h-6 px-2 rounded-md border font-mono-tech text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
             style={{
               backgroundColor: autoCycle ? 'var(--studio-accent-soft)' : 'var(--studio-surface)',
@@ -848,7 +903,11 @@ export function AtelierWorkbenchCanvas({
                 max={100}
                 step={5}
                 value={explodePercent}
-                onChange={(e) => setExplodePercent(Number(e.target.value))}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  setExplodePercent(next);
+                  onAudioDetent?.(0.85 + (next / 100) * 0.45);
+                }}
                 className="w-full studio-range"
               />
             </div>

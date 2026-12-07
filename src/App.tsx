@@ -1,4 +1,14 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   BookOpen,
   ChevronDown,
@@ -23,7 +33,7 @@ import type {
   ToolType,
   Viewport,
 } from './types/canvas';
-import { createDocumentByTemplateId } from './engines/templates';
+import { createFintechSpatialDoc } from './engines/fintechSpatialTemplate';
 import {
   canRedo,
   canUndo,
@@ -51,7 +61,9 @@ import {
   type ShaderPaletteId,
   type ShaderPresetId,
   type ShaderStudioConfig,
-} from './engines/shaderStudioEngine';
+} from './engines/shaderConfig';
+import { AtelierAudioFoleyEngine } from './engines/atelierAudioFoley';
+import type { StudioPhaseId } from './engines/studioActivityDirector';
 import { resolveAtelierStudioShortcut } from './engines/studioMotion';
 import type {
   BooleanOpType,
@@ -64,7 +76,6 @@ import {
   LeftStudioRail,
   RightStudioInspector,
 } from './components/StudioSideRails';
-import { LABELS } from './i18n/labels';
 
 // Rule 5: Single lazy workbench-deep chunk for below-the-fold labs & on-demand modals (<= 5 T=0 chunks!)
 const LazyDeepWorkbenchDeck = lazy(() => import('./components/DeepWorkbenchDeck'));
@@ -110,7 +121,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 export function App() {
   const [history, setHistory] = useState<HistoryState<DocumentState>>(() =>
-    createHistory(createDocumentByTemplateId('fintech-spatial')),
+    createHistory(createFintechSpatialDoc()),
   );
   const [selectedIds, setSelectedIds] = useState<string[]>(['ft-balance-card']);
   const [activeTool, setActiveTool] = useState<ToolType>('select');
@@ -134,6 +145,11 @@ export function App() {
   const [bezierT, setBezierT] = useState(0.5);
   const [coDesignersActive, setCoDesignersActive] = useState(true);
   const [coDesignerTick, setCoDesignerTick] = useState(0);
+
+  // Wave 19H: Opt-in Procedural Web Audio Foley (MUTED by default -> 0 AudioContext at T=0!)
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  // Below-the-fold DeepWorkbenchDeck mounts strictly on scroll/click -> 0KB workbench-deep at T=0!
+  const [deepDeckMounted, setDeepDeckMounted] = useState(false);
 
   // Lazy Modals (mounted strictly on demand — ZERO eager T=0 fetch!)
   const [tokenCompilerOpen, setTokenCompilerOpen] = useState(false);
@@ -160,17 +176,103 @@ export function App() {
   const hasFittedInitialRef = useRef(false);
   const fpsPillRef = useRef<HTMLSpanElement>(null);
   const collabRef = useRef<CollabSyncEngine | null>(null);
+  const audioRef = useRef<AtelierAudioFoleyEngine | null>(null);
+  const labsSentinelRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport>({ x: 56, y: 66, zoom: 0.92 });
 
   const doc = history.present;
   const artboard = doc.artboard;
   const isVi = locale === 'vi';
 
+  // Wave 19H: Defer non-urgent heavy derived consumers for <16ms INP during rapid interactions
+  const deferredShaderConfig = useDeferredValue(shaderConfig);
+  const deferredBezierSeg = useDeferredValue(bezierSeg);
+  const deferredWipeX = useDeferredValue(wipeX);
+  const deferredDoc = useDeferredValue(doc);
+
   const notify = useCallback((msg: string) => {
     setStudioNotice(msg);
     window.setTimeout(() => {
       setStudioNotice((prev) => (prev === msg ? null : prev));
     }, 2200);
+  }, []);
+
+  // Wave 19H: Instantiate Opt-In Procedural Web Audio Engine (creates ZERO AudioContext until clicked)
+  useEffect(() => {
+    const engine = new AtelierAudioFoleyEngine();
+    audioRef.current = engine;
+    return () => {
+      engine.dispose();
+      audioRef.current = null;
+    };
+  }, []);
+
+  // Auto-silence procedural Web Audio whenever Docs drawer opens or stage pauses (0% CPU)
+  useEffect(() => {
+    audioRef.current?.setExternalPaused(docsOpen || shaderPaused);
+  }, [docsOpen, shaderPaused]);
+
+  // Smoothly modulate warm harmonic studio drone with live shader parameters
+  useEffect(() => {
+    audioRef.current?.updateShaderModulation({
+      preset: deferredShaderConfig.preset,
+      warp: deferredShaderConfig.warp,
+      scale: deferredShaderConfig.scale,
+      wipeX: deferredWipeX,
+      darkRoom,
+    });
+  }, [
+    deferredShaderConfig.preset,
+    deferredShaderConfig.warp,
+    deferredShaderConfig.scale,
+    deferredWipeX,
+    darkRoom,
+  ]);
+
+  // Lazily hydrate below-the-fold CRDT & OKLCH Labs only when scrolled near viewport
+  useEffect(() => {
+    if (deepDeckMounted) return;
+    const target = labsSentinelRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          startTransition(() => setDeepDeckMounted(true));
+          io.disconnect();
+        }
+      },
+      { rootMargin: '220px 0px' },
+    );
+    io.observe(target);
+    return () => io.disconnect();
+  }, [deepDeckMounted]);
+
+  const handleToggleSound = useCallback(() => {
+    const engine = audioRef.current;
+    if (!engine) return;
+    const next = engine.toggle();
+    setSoundEnabled(next);
+    notify(
+      next
+        ? isVi
+          ? 'Âm Thanh Atelier: BẬT'
+          : 'Atelier Web Audio: ON'
+        : isVi
+          ? 'Âm Thanh Atelier: TẮT'
+          : 'Atelier Web Audio: OFF',
+    );
+  }, [isVi, notify]);
+
+  const handleAudioDetent = useCallback((pitchRatio = 1.0) => {
+    audioRef.current?.playDetentTick(pitchRatio);
+  }, []);
+
+  const handlePhaseTransitionAudio = useCallback((phase: StudioPhaseId) => {
+    audioRef.current?.playPhaseShimmer(phase);
+  }, []);
+
+  const handleExportAudioShimmer = useCallback(() => {
+    audioRef.current?.playExportShimmer();
   }, []);
 
   // Sync html.light / html.dark theme class
@@ -202,21 +304,22 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Discrete low-frequency (2.8s) CRDT collaborator cursor step (never inside rAF!)
+  // Discrete low-frequency (2.8s) CRDT collaborator cursor step (pauses cleanly when hidden/Docs open!)
   useEffect(() => {
-    if (!coDesignersActive) return;
+    if (!coDesignersActive || docsOpen || shaderPaused) return;
     const id = window.setInterval(() => {
-      setCoDesignerTick((s) => s + 1);
+      if (document.hidden) return;
+      startTransition(() => setCoDesignerTick((s) => s + 1));
     }, 2800);
     return () => window.clearInterval(id);
-  }, [coDesignersActive]);
+  }, [coDesignersActive, docsOpen, shaderPaused]);
 
   const coDesigners = useMemo(
     () => [
-      computeCoDesignerStep(doc, coDesignerTick, coDesignersActive),
-      computeSecondaryCoDesigner(doc, coDesignerTick, coDesignersActive),
+      computeCoDesignerStep(deferredDoc, coDesignerTick, coDesignersActive),
+      computeSecondaryCoDesigner(deferredDoc, coDesignerTick, coDesignersActive),
     ],
-    [doc, coDesignerTick, coDesignersActive],
+    [deferredDoc, coDesignerTick, coDesignersActive],
   );
 
   const handleStageResize = useCallback(
@@ -247,17 +350,20 @@ export function App() {
   const handleSelectShaderPreset = useCallback(
     (preset: ShaderPresetId) => {
       const meta = getShaderPresetById(preset);
-      setShaderConfig((prev) =>
-        sanitizeShaderConfig({
-          ...prev,
-          enabled: true,
-          preset: meta.id,
-          warp: meta.defaultWarp,
-          speed: meta.defaultSpeed,
-          grain: meta.defaultGrain,
-          scale: meta.defaultScale,
-        }),
-      );
+      audioRef.current?.playDetentTick(1.14);
+      startTransition(() => {
+        setShaderConfig((prev) =>
+          sanitizeShaderConfig({
+            ...prev,
+            enabled: true,
+            preset: meta.id,
+            warp: meta.defaultWarp,
+            speed: meta.defaultSpeed,
+            grain: meta.defaultGrain,
+            scale: meta.defaultScale,
+          }),
+        );
+      });
       notify(`GPU Shader: ${meta.shortName}`);
     },
     [notify],
@@ -266,14 +372,17 @@ export function App() {
   const handleSelectShaderPalette = useCallback(
     (paletteId: ShaderPaletteId) => {
       const pal = getShaderPaletteById(paletteId);
-      setShaderConfig((prev) =>
-        sanitizeShaderConfig({
-          ...prev,
-          enabled: true,
-          paletteId: pal.id,
-          colors: pal.colors,
-        }),
-      );
+      audioRef.current?.playDetentTick(1.24);
+      startTransition(() => {
+        setShaderConfig((prev) =>
+          sanitizeShaderConfig({
+            ...prev,
+            enabled: true,
+            paletteId: pal.id,
+            colors: pal.colors,
+          }),
+        );
+      });
       notify(`Palette: ${pal.name}`);
     },
     [notify],
@@ -281,25 +390,43 @@ export function App() {
 
   const handleApplyAccentHex = useCallback(
     (hex: string, label?: string) => {
-      setShaderConfig((prev) =>
-        sanitizeShaderConfig({
-          ...prev,
-          colors: [prev.colors[0], hex, prev.colors[2], prev.colors[3]],
-        }),
-      );
-      setHistory((prev) =>
-        pushHistory(
-          prev,
-          applyDesignTokenTheme(prev.present, {
-            ...prev.present.tokens,
-            brandPrimary: hex,
+      audioRef.current?.playDetentTick(1.18);
+      startTransition(() => {
+        setShaderConfig((prev) =>
+          sanitizeShaderConfig({
+            ...prev,
+            colors: [prev.colors[0], hex, prev.colors[2], prev.colors[3]],
           }),
-        ),
-      );
+        );
+        setHistory((prev) =>
+          pushHistory(
+            prev,
+            applyDesignTokenTheme(prev.present, {
+              ...prev.present.tokens,
+              brandPrimary: hex,
+            }),
+          ),
+        );
+      });
       notify(`Applied OKLCH Token ${label ?? hex}`);
     },
     [notify],
   );
+
+  const handleChangeWipeX = useCallback((nextX: number) => {
+    setWipeX(nextX);
+    audioRef.current?.playDetentTick(0.84 + nextX * 0.42);
+  }, []);
+
+  const handleChangeBezierT = useCallback((nextT: number) => {
+    setBezierT(nextT);
+    audioRef.current?.playDetentTick(0.88 + nextT * 0.36);
+  }, []);
+
+  const handleOpenExport = useCallback(() => {
+    audioRef.current?.playExportShimmer();
+    startTransition(() => setExportOpen(true));
+  }, []);
 
   const handleToggleNodeVisibility = useCallback((id: string) => {
     setHistory((prev) =>
@@ -385,6 +512,10 @@ export function App() {
   }, [handleFitScreen]);
 
   const scrollToLabs = () => {
+    audioRef.current?.playDetentTick(1.08);
+    if (!deepDeckMounted) {
+      startTransition(() => setDeepDeckMounted(true));
+    }
     const el = document.getElementById('deep-workbench');
     el?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -529,7 +660,10 @@ export function App() {
           <button
             type="button"
             data-testid="btn-open-variant-matrix"
-            onClick={() => setVariantMatrixOpen(true)}
+            onClick={() => {
+              audioRef.current?.playDetentTick(1.1);
+              startTransition(() => setVariantMatrixOpen(true));
+            }}
             className="hidden xl:inline-flex h-7 px-2 rounded-md border font-mono-tech text-[10px] font-semibold items-center gap-1 cursor-pointer whitespace-nowrap"
             style={{
               backgroundColor: 'var(--studio-surface-2)',
@@ -544,7 +678,10 @@ export function App() {
           <button
             type="button"
             data-testid="btn-open-token-compiler"
-            onClick={() => setTokenCompilerOpen(true)}
+            onClick={() => {
+              audioRef.current?.playDetentTick(1.12);
+              startTransition(() => setTokenCompilerOpen(true));
+            }}
             className="hidden xl:inline-flex h-7 px-2 rounded-md border font-mono-tech text-[10px] font-semibold items-center gap-1 cursor-pointer whitespace-nowrap"
             style={{
               backgroundColor: 'var(--studio-surface-2)',
@@ -559,7 +696,7 @@ export function App() {
           <button
             type="button"
             data-testid="project-docs-launcher"
-            onClick={() => setDocsOpen(true)}
+            onClick={() => startTransition(() => setDocsOpen(true))}
             title={
               isVi
                 ? 'Mở Hồ Sơ Kỹ Thuật & Tài Liệu Dự Án (4 tài liệu)'
@@ -579,7 +716,10 @@ export function App() {
           <button
             type="button"
             data-testid="btn-co-designer"
-            onClick={() => setCoDesignersActive((v) => !v)}
+            onClick={() => {
+              audioRef.current?.playDetentTick(1.04);
+              startTransition(() => setCoDesignersActive((v) => !v));
+            }}
             title="Toggle Multi-Cursor CRDT Collaborator Ghosts"
             aria-label="Toggle CRDT collaborators"
             className="hidden sm:inline-flex h-7 w-7 rounded-md border items-center justify-center cursor-pointer"
@@ -595,7 +735,10 @@ export function App() {
           <button
             type="button"
             data-testid="btn-top-theme"
-            onClick={() => setDarkRoom((v) => !v)}
+            onClick={() => {
+              audioRef.current?.playDetentTick(0.95);
+              startTransition(() => setDarkRoom((v) => !v));
+            }}
             aria-label={darkRoom ? 'Switch to Daylight Studio' : 'Switch to Dark Room'}
             className="h-7 w-7 rounded-md border flex items-center justify-center cursor-pointer"
             style={{
@@ -610,7 +753,10 @@ export function App() {
           <button
             type="button"
             data-testid="btn-locale-toggle"
-            onClick={() => setLocale((l) => (l === 'en' ? 'vi' : 'en'))}
+            onClick={() => {
+              audioRef.current?.playDetentTick(1.16);
+              startTransition(() => setLocale((l) => (l === 'en' ? 'vi' : 'en')));
+            }}
             className="h-7 px-2 rounded-md border font-mono-tech text-[10px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
             style={{
               backgroundColor: 'var(--studio-surface-2)',
@@ -625,7 +771,7 @@ export function App() {
           <button
             type="button"
             data-testid="btn-export"
-            onClick={() => setExportOpen(true)}
+            onClick={handleOpenExport}
             className="h-7 px-2.5 rounded-md font-mono-tech text-[10px] font-bold text-white flex items-center gap-1 cursor-pointer whitespace-nowrap"
             style={{ backgroundColor: 'var(--studio-accent)' }}
           >
@@ -668,29 +814,48 @@ export function App() {
           onStageResize={handleStageResize}
           activeTool={activeTool}
           darkRoom={darkRoom}
-          onToggleDarkRoom={() => setDarkRoom((v) => !v)}
+          onToggleDarkRoom={() => {
+            audioRef.current?.playDetentTick(0.95);
+            startTransition(() => setDarkRoom((v) => !v));
+          }}
           gridVisible={gridVisible}
-          onToggleGrid={() => setGridVisible((v) => !v)}
+          onToggleGrid={() => {
+            audioRef.current?.playDetentTick(1.02);
+            startTransition(() => setGridVisible((v) => !v));
+          }}
           wireframe={wireframe}
-          onToggleWireframe={() => setWireframe((v) => !v)}
+          onToggleWireframe={() => {
+            audioRef.current?.playDetentTick(1.08);
+            startTransition(() => setWireframe((v) => !v));
+          }}
           heatmapMode={heatmapMode}
-          onToggleHeatmap={() => setHeatmapMode((v) => !v)}
+          onToggleHeatmap={() => {
+            audioRef.current?.playDetentTick(1.12);
+            startTransition(() => setHeatmapMode((v) => !v));
+          }}
           smartGuides={smartGuides}
-          onToggleSmartGuides={() => setSmartGuides((v) => !v)}
+          onToggleSmartGuides={() => {
+            audioRef.current?.playDetentTick(1.05);
+            startTransition(() => setSmartGuides((v) => !v));
+          }}
           stack3D={stack3D}
-          onToggleStack3D={() => setStack3D((v) => !v)}
-          shaderConfig={shaderConfig}
+          onToggleStack3D={() => {
+            audioRef.current?.playDetentTick(1.15);
+            startTransition(() => setStack3D((v) => !v));
+          }}
+          shaderConfig={deferredShaderConfig}
           onSelectShaderPreset={handleSelectShaderPreset}
           onSelectShaderPalette={handleSelectShaderPalette}
           shaderPaused={shaderPaused}
           onToggleShaderPause={() => setShaderPaused((p) => !p)}
           booleanOp={booleanOp}
           onSelectBooleanOp={(op) => {
-            setBooleanOp(op);
+            audioRef.current?.playDetentTick(1.1);
+            startTransition(() => setBooleanOp(op));
             notify(`Boolean CSG: ${op.toUpperCase()}`);
           }}
           wipeX={wipeX}
-          onChangeWipeX={setWipeX}
+          onChangeWipeX={handleChangeWipeX}
           bezierSeg={bezierSeg}
           onChangeBezierSeg={setBezierSeg}
           booleanRectA={BOOLEAN_RECT_A}
@@ -700,48 +865,99 @@ export function App() {
           crdtLamport={Math.max(4, collabTelemetry.lamport)}
           locale={locale}
           fpsPillRef={fpsPillRef}
+          soundEnabled={soundEnabled}
+          onToggleSound={handleToggleSound}
+          onAudioDetent={handleAudioDetent}
+          onPhaseTransitionAudio={handlePhaseTransitionAudio}
         />
 
         <RightStudioInspector
-          tokens={doc.tokens}
+          tokens={deferredDoc.tokens}
           darkRoom={darkRoom}
           wipeX={wipeX}
-          onChangeWipeX={setWipeX}
+          onChangeWipeX={handleChangeWipeX}
           booleanOp={booleanOp}
-          onSelectBooleanOp={setBooleanOp}
+          onSelectBooleanOp={(op) => {
+            audioRef.current?.playDetentTick(1.1);
+            startTransition(() => setBooleanOp(op));
+          }}
           booleanRectA={BOOLEAN_RECT_A}
           booleanRectB={BOOLEAN_RECT_B}
-          bezierSeg={bezierSeg}
+          bezierSeg={deferredBezierSeg}
           bezierT={bezierT}
-          onChangeBezierT={setBezierT}
-          onOpenVariantMatrix={() => setVariantMatrixOpen(true)}
-          onOpenTokenCompiler={() => setTokenCompilerOpen(true)}
-          onOpenExportModal={() => setExportOpen(true)}
+          onChangeBezierT={handleChangeBezierT}
+          onOpenVariantMatrix={() => {
+            audioRef.current?.playDetentTick(1.1);
+            startTransition(() => setVariantMatrixOpen(true));
+          }}
+          onOpenTokenCompiler={() => {
+            audioRef.current?.playDetentTick(1.12);
+            startTransition(() => setTokenCompilerOpen(true));
+          }}
+          onOpenExportModal={handleOpenExport}
           locale={locale}
         />
       </main>
 
-      {/* Below-the-Fold Deep Engineering Workbench (1 lazy chunk: workbench-deep, native vertical scroll!) */}
-      <Suspense
-        fallback={
-          <div className="w-full py-12 text-center font-mono-tech text-xs opacity-60">
-            Loading CRDT &amp; Color Science Workbench...
-          </div>
-        }
-      >
-        <LazyDeepWorkbenchDeck
-          tokens={doc.tokens}
-          bezierSeg={bezierSeg}
-          booleanRectA={BOOLEAN_RECT_A}
-          booleanRectB={BOOLEAN_RECT_B}
-          booleanOp={booleanOp}
-          onSelectBooleanOp={setBooleanOp}
-          onApplyAccentHex={(hex) => handleApplyAccentHex(hex)}
-          onOpenVariantMatrix={() => setVariantMatrixOpen(true)}
-          onOpenTokenCompiler={() => setTokenCompilerOpen(true)}
-          locale={locale}
-        />
-      </Suspense>
+      {/* Below-the-Fold Deep Engineering Workbench (Zero T=0 fetch; hydrates on scroll/click!) */}
+      <div ref={labsSentinelRef} id={deepDeckMounted ? undefined : 'deep-workbench'}>
+        {deepDeckMounted ? (
+          <Suspense
+            fallback={
+              <div className="w-full py-12 text-center font-mono-tech text-xs opacity-60">
+                Loading CRDT &amp; Color Science Workbench...
+              </div>
+            }
+          >
+            <LazyDeepWorkbenchDeck
+              tokens={deferredDoc.tokens}
+              bezierSeg={deferredBezierSeg}
+              booleanRectA={BOOLEAN_RECT_A}
+              booleanRectB={BOOLEAN_RECT_B}
+              booleanOp={booleanOp}
+              onSelectBooleanOp={(op) => {
+                audioRef.current?.playDetentTick(1.1);
+                startTransition(() => setBooleanOp(op));
+              }}
+              onApplyAccentHex={(hex) => handleApplyAccentHex(hex)}
+              onOpenVariantMatrix={() => startTransition(() => setVariantMatrixOpen(true))}
+              onOpenTokenCompiler={() => startTransition(() => setTokenCompilerOpen(true))}
+              locale={locale}
+            />
+          </Suspense>
+        ) : (
+          <section
+            className="w-full border-t py-8 px-4 sm:px-6"
+            style={{
+              backgroundColor: 'var(--studio-canvas)',
+              borderColor: 'var(--studio-border)',
+              color: 'var(--studio-text)',
+            }}
+          >
+            <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-mono-tech text-[10px] font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
+                  {isVi ? 'BÀN THÍ NGHIỆM KIẾN TRÚC WAVE 19H' : 'WAVE 19H ON-DEMAND ENGINEERING WORKBENCH'}
+                </div>
+                <div className="font-display font-bold text-base sm:text-lg mt-0.5">
+                  {isVi
+                    ? 'CRDT 409 Race · Phổ màu OKLCH / APCA · Giải tích Bezier & Biên dịch W3C'
+                    : 'CRDT 409 Concurrency Lab · OKLCH Gamut & APCA · Bezier CSG & W3C Compiler'}
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="btn-hydrate-labs"
+                onClick={() => startTransition(() => setDeepDeckMounted(true))}
+                className="h-8 px-3.5 rounded-lg font-mono-tech text-[11px] font-semibold text-white cursor-pointer"
+                style={{ backgroundColor: 'var(--studio-accent)' }}
+              >
+                {isVi ? 'Mở Bàn Thí Nghiệm' : 'Load Engineering Labs'}
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
 
       {/* Compact Toast Notice (Zero!) */}
       {studioNotice && (
@@ -792,7 +1008,8 @@ export function App() {
             open={exportOpen}
             onClose={() => setExportOpen(false)}
             doc={doc}
-            labels={LABELS[locale]}
+            locale={locale}
+            onExportSuccess={handleExportAudioShimmer}
           />
         </Suspense>
       )}
@@ -803,13 +1020,13 @@ export function App() {
             open={commandOpen}
             onClose={() => setCommandOpen(false)}
             onExecute={(cmd) => {
-              if (cmd === 'toggle-canvas-backdrop') setDarkRoom((v) => !v);
-              else if (cmd === 'mode-toggle-3dstack') setStack3D((v) => !v);
-              else if (cmd === 'open-variant-matrix') setVariantMatrixOpen(true);
-              else if (cmd === 'open-token-compiler') setTokenCompilerOpen(true);
-              else if (cmd === 'export-svg') setExportOpen(true);
+              if (cmd === 'toggle-canvas-backdrop') startTransition(() => setDarkRoom((v) => !v));
+              else if (cmd === 'mode-toggle-3dstack') startTransition(() => setStack3D((v) => !v));
+              else if (cmd === 'open-variant-matrix') startTransition(() => setVariantMatrixOpen(true));
+              else if (cmd === 'open-token-compiler') startTransition(() => setTokenCompilerOpen(true));
+              else if (cmd === 'export-svg') handleOpenExport();
             }}
-            labels={LABELS[locale]}
+            locale={locale}
           />
         </Suspense>
       )}

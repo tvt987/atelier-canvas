@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import {
   Check,
   Code2,
@@ -295,10 +295,22 @@ export function RightStudioInspector({
   locale,
 }: RightStudioInspectorProps) {
   const isVi = locale === 'vi';
+  const deferredBezierSeg = useDeferredValue(bezierSeg);
+  const deferredBezierT = useDeferredValue(bezierT);
+  const deferredTokens = useDeferredValue(tokens);
 
-  const bezierPt = useMemo(() => evaluateCubicBezier(bezierSeg, bezierT), [bezierSeg, bezierT]);
-  const bezierTan = useMemo(() => cubicBezierUnitTangent(bezierSeg, bezierT), [bezierSeg, bezierT]);
-  const bezierLen = useMemo(() => cubicBezierArcLength(bezierSeg, 16, 1.0), [bezierSeg]);
+  const bezierPt = useMemo(
+    () => evaluateCubicBezier(deferredBezierSeg, deferredBezierT),
+    [deferredBezierSeg, deferredBezierT],
+  );
+  const bezierTan = useMemo(
+    () => cubicBezierUnitTangent(deferredBezierSeg, deferredBezierT),
+    [deferredBezierSeg, deferredBezierT],
+  );
+  const bezierLen = useMemo(
+    () => cubicBezierArcLength(deferredBezierSeg, 16, 1.0),
+    [deferredBezierSeg],
+  );
   const boolRes = useMemo(
     () => evaluateBooleanRectOp(booleanRectA, booleanRectB, booleanOp),
     [booleanRectA, booleanRectB, booleanOp],
@@ -308,7 +320,10 @@ export function RightStudioInspector({
   const inkHex = darkRoom ? '#F8FAFC' : '#0F172A';
   const stageBgHex = darkRoom ? '#0A0B10' : '#F4F6FA';
   const stageContrast = useMemo(() => evaluatePerceptualContrast(inkHex, stageBgHex), [inkHex, stageBgHex]);
-  const ctaHex = tokens.brandPrimary.toUpperCase() === '#6366F1' ? '#4F46E5' : tokens.brandPrimary;
+  const ctaHex =
+    deferredTokens.brandPrimary.toUpperCase() === '#6366F1'
+      ? '#4F46E5'
+      : deferredTokens.brandPrimary;
   const ctaContrast = useMemo(
     () => evaluatePerceptualContrast('#FFFFFF', ctaHex),
     [ctaHex],

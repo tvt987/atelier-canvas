@@ -388,9 +388,6 @@ export function PrototypePlayerModal({
               node.strokeWidth > 0
                 ? `${node.strokeWidth}px solid ${style.strokeColor}`
                 : undefined,
-            backdropFilter: node.blur > 0 ? `blur(${node.blur}px)` : undefined,
-            WebkitBackdropFilter:
-              node.blur > 0 ? `blur(${node.blur}px)` : undefined,
             boxShadow:
               style.boxShadow !== 'none' ? style.boxShadow : undefined,
             mixBlendMode: node.blendMode,
